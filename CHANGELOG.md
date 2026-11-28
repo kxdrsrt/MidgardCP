@@ -17,6 +17,8 @@ changes; they are always listed under **Breaking**.
 - **Download button** in the header and as the main button of the dashboard.
 - **Rankings and WoE in one place** (a WoE tab; `/castles` redirects). The German texts keep game terms (WoE, Map).
 - **Setup asks for the first password twice.**
+- **Header stays on one line for signed-in players and staff:** Staff, Characters, Game accounts, Inbox and the optional
+  Tickets, Vote and Attendance entries moved into the account menu.
 
 ### Added
 

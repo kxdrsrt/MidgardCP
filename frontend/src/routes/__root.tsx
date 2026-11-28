@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { Link, Outlet, createRootRouteWithContext, useNavigate, useRouterState } from '@tanstack/react-router'
 import { useEffect, useRef, useSyncExternalStore } from 'react'
-import { CircleUser, Download, Languages, LogIn, LogOut, Moon, Shield, Sun, User, UserPlus } from 'lucide-react'
+import { CalendarCheck, CircleUser, Download, Gamepad2, Inbox, Languages, LifeBuoy, LogIn, LogOut, Moon, Shield, ShieldCheck, Sun, User, UserPlus, Users, Vote } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import {
@@ -145,41 +145,6 @@ function Header() {
               {t('nav.donate')}
             </Link>
           )}
-          {signedIn && session?.account?.is_staff && (
-            <Link to="/admin" className={navLink}>
-              {t('nav.admin')}
-            </Link>
-          )}
-          {signedIn && features?.tickets && (
-            <Link to="/me/tickets" className={navLink}>
-              {t('nav.tickets')}
-            </Link>
-          )}
-          {signedIn && features?.vote && (
-            <Link to="/me/vote" className={navLink}>
-              {t('nav.vote')}
-            </Link>
-          )}
-          {signedIn && features?.attendance && (
-            <Link to="/me/attendance" className={navLink}>
-              {t('nav.attendance')}
-            </Link>
-          )}
-          {signedIn && (
-            <Link to="/me/inbox" className={navLink}>
-              {t('nav.inbox')}
-            </Link>
-          )}
-          {signedIn && (
-            <Link to="/me/characters" className={navLink}>
-              {t('nav.characters')}
-            </Link>
-          )}
-          {signedIn && (
-            <Link to="/me/accounts" className={navLink}>
-              {t('nav.gameAccounts')}
-            </Link>
-          )}
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
           <RealmChips className="mr-1" />
@@ -231,6 +196,50 @@ function Header() {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuLabel className="truncate">{session?.account?.email}</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {session?.account?.is_staff && (
+                  <DropdownMenuItem asChild>
+                    <Link to="/admin">
+                      <ShieldCheck /> {t('nav.admin')}
+                    </Link>
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem asChild>
+                  <Link to="/me/characters">
+                    <Users /> {t('nav.characters')}
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/me/accounts">
+                    <Gamepad2 /> {t('nav.gameAccounts')}
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/me/inbox">
+                    <Inbox /> {t('nav.inbox')}
+                  </Link>
+                </DropdownMenuItem>
+                {features?.tickets && (
+                  <DropdownMenuItem asChild>
+                    <Link to="/me/tickets">
+                      <LifeBuoy /> {t('nav.tickets')}
+                    </Link>
+                  </DropdownMenuItem>
+                )}
+                {features?.vote && (
+                  <DropdownMenuItem asChild>
+                    <Link to="/me/vote">
+                      <Vote /> {t('nav.vote')}
+                    </Link>
+                  </DropdownMenuItem>
+                )}
+                {features?.attendance && (
+                  <DropdownMenuItem asChild>
+                    <Link to="/me/attendance">
+                      <CalendarCheck /> {t('nav.attendance')}
+                    </Link>
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
                   <Link to="/me">
