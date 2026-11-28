@@ -772,10 +772,13 @@ pub struct MailBrand {
     /// Shown in the header when there is no logo, and in the footer.
     #[serde(default = "default_brand_name")]
     pub name: String,
-    /// Absolute https URL of a logo for the header (light lettering on the header colour, shown 220 px wide), e.g.
+    /// Absolute https URL of a logo for the header (for the header colour), e.g.
     /// `https://cp.example.org/media/site/logo-1.png` after uploading it under Staff → Theme.
     #[serde(default)]
     pub logo_url: Option<String>,
+    /// Width of the logo in the header in pixels (60 to 560). Use a larger one for a logo with fine detail.
+    #[serde(default = "default_logo_width")]
+    pub logo_width: u16,
     /// `#rrggbb` of the header band.
     #[serde(default = "default_header_color")]
     pub header_color: String,
@@ -801,6 +804,10 @@ fn default_brand_name() -> String {
     "MidgardCP".into()
 }
 
+fn default_logo_width() -> u16 {
+    220
+}
+
 fn default_header_color() -> String {
     "#171008".into()
 }
@@ -818,6 +825,7 @@ impl Default for MailBrand {
         Self {
             name: default_brand_name(),
             logo_url: None,
+            logo_width: default_logo_width(),
             header_color: default_header_color(),
             accent_color: default_accent_color(),
             accent_text_color: default_accent_text_color(),
@@ -842,6 +850,9 @@ impl MailBrand {
             }
         }
         let web = |u: &str| u.starts_with("https://") || u.starts_with("http://");
+        if !(60..=560).contains(&self.logo_width) {
+            return Err("mail.brand.logo_width must be between 60 and 560".into());
+        }
         if self.logo_url.as_deref().is_some_and(|u| !web(u)) {
             return Err("mail.brand.logo_url must be an absolute http(s) URL".into());
         }
@@ -1509,6 +1520,8 @@ mod tests {
         assert!(parse("[mail.brand]\naccent_color = \"orange\"\n").is_err());
         assert!(parse("[mail.brand]\nheader_color = \"#12\\\"><b>\"\n").is_err());
         assert!(parse("[mail.brand]\nlogo_url = \"/media/site/logo-1.png\"\n").is_err());
+        assert!(parse("[mail.brand]\nlogo_width = 20\n").is_err());
+        assert!(parse("[mail.brand]\nlogo_width = 320\n").is_ok());
         assert!(
             parse(
                 "[mail.brand]\n[[mail.brand.links]]\nlabel = \"x\"\nurl = \"javascript:alert(1)\"\n"
