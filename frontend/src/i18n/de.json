@@ -190,7 +190,7 @@
   "errors": {
     "email_disposable": "Adressen von Wegwerf-Mail-Diensten werden nicht akzeptiert. Bitte nimm deine echte E-Mail-Adresse.",
     "username_invalid": "Benutzername: 3–30 Zeichen; nur Buchstaben (auch ä, é, ñ …), Ziffern, einzelne Leerzeichen und . _ -",
-    "username_taken": "Dieser Benutzername ist vergeben. Bitte wähle einen anderen.",
+    "username_taken": "Dieser Name gehört zu einem Spielkonto. Ist es deins, hake „Anderen Namen oder anderes Passwort fürs Spiel verwenden“ an und gib das Passwort dieses Spielkontos ein. Sonst wähle bitte einen anderen Namen.",
     "username_reserved": "Dieser Benutzername ist reserviert. Bitte wähle einen anderen.",
     "game_password_required": "Dieses Passwort passt nicht zum Spiel (6–23 Zeichen, keine Leerzeichen, keine Umlaute). Gib unten ein Spiel-Passwort ein.",
     "account_exists": "Es gibt schon ein Konto mit der Adresse deines {{provider}}-Kontos. Melde dich dort an (zum Beispiel mit Magic Link) und verknüpfe {{provider}} unter Sicherheit.",
@@ -406,7 +406,7 @@
     "password_mismatch": "Die beiden Passwörter sind nicht gleich.",
     "game_username_required": "Dein Benutzername passt nicht zum Spiel (4–23 Zeichen, nur A–Z, a–z, 0–9 und _, keine Leerzeichen). Gib unten einen Spielkonto-Namen ein.",
     "game_username_invalid": "Spielkonto-Name: 4–23 Zeichen, nur A–Z, a–z, 0–9 und _ (keine Leerzeichen, keine anderen Sonderzeichen).",
-    "game_username_taken": "Dieser Spielkonto-Name ist vergeben. Bitte wähle einen anderen."
+    "game_username_taken": "Dieser Spielkonto-Name ist vergeben, oder das Spiel-Passwort passt nicht. Bitte prüfe es oder wähle einen anderen Namen."
   },
   "status": {
     "title": "Serverstatus",

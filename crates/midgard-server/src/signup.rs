@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::api::{ApiError, ApiResult};
+use crate::api::{ApiError, ApiResult, Limits};
 use crate::app::AppState;
 use crate::oauth::{seal, unseal};
 
@@ -151,6 +151,9 @@ struct GameSecret {
     userid: String,
     password: String,
     sex: char,
+    /// Realms where the game account existed already and the password proved it is the person's: linked, not made.
+    #[serde(default)]
+    claims: Vec<String>,
 }
 
 /// Validates the game name, game password and gender and seals them for later. `None` if no realm makes a game
@@ -184,28 +187,54 @@ pub async fn prepare(
     if is_reserved(userid) {
         return Err(ApiError::bad("username_reserved"));
     }
+    // A name that exists as a game account (made before the master account, e.g. by hand) can be taken over by the
+    // person who knows its game password: the game account is linked, not made.
+    let password = game_password
+        .filter(|p| !p.is_empty())
+        .unwrap_or(master_password);
+    let mut claims = Vec::new();
+    let mut to_make = false;
     for cfg in provisioned_realms(st) {
         let Some(pools) = st.api.realms.get(&cfg.id) else {
             continue;
         };
-        if game::userid_exists(&pools.read, userid).await? {
-            return Err(ApiError::conflict(if own_name.is_some() {
+        if !game::userid_exists(&pools.read, userid).await? {
+            to_make = true;
+            continue;
+        }
+        Limits::check(
+            &st.api.limits.link_account,
+            format!("link-name:{}:{}", cfg.id, userid.to_ascii_lowercase()),
+        )?;
+        let taken = || {
+            ApiError::conflict(if own_name.is_some() {
                 "game_username_taken"
             } else {
                 "username_taken"
-            }));
+            })
+        };
+        let Some((id, _)) = game::check_login(&pools.read, cfg.password_scheme, userid, password)
+            .await
+            .map_err(|_| taken())?
+        else {
+            return Err(taken());
+        };
+        if accounts::game_account_linked(&st.pg, &cfg.id, id as i32).await? {
+            return Err(taken());
         }
+        claims.push(cfg.id.clone());
     }
 
     let own_password = game_password.filter(|p| !p.is_empty());
-    let password = own_password.unwrap_or(master_password);
-    game::check_password(password).map_err(|_| {
-        ApiError::bad(if own_password.is_some() {
-            "game_password_invalid"
-        } else {
-            "game_password_required"
-        })
-    })?;
+    if to_make {
+        game::check_password(password).map_err(|_| {
+            ApiError::bad(if own_password.is_some() {
+                "game_password_invalid"
+            } else {
+                "game_password_required"
+            })
+        })?;
+    }
     let sealed = seal(
         st,
         SECRET_LABEL,
@@ -213,6 +242,7 @@ pub async fn prepare(
             userid: userid.to_owned(),
             password: password.to_owned(),
             sex,
+            claims,
         },
     );
     Ok(Some(sealed.into_bytes()))
@@ -241,6 +271,10 @@ pub async fn provision(
         secret.userid.as_str()
     };
     for cfg in provisioned_realms(st) {
+        if secret.claims.contains(&cfg.id) {
+            claim(st, account_id, cfg, &secret, userid).await;
+            continue;
+        }
         let Some(write) = st.api.realms.get(&cfg.id).and_then(|p| p.write.as_ref()) else {
             tracing::warn!(realm = %cfg.id, "realm is read-only: no game account made at sign-up");
             continue;
@@ -281,6 +315,41 @@ pub async fn provision(
                 tracing::warn!(realm = %cfg.id, error = %e, "game account not made at sign-up")
             }
         }
+    }
+}
+
+/// Links the game account that existed before the master account. The password is checked again: it may have changed
+/// while the e-mail address waited for its confirmation.
+async fn claim(
+    st: &AppState,
+    account_id: Uuid,
+    cfg: &midgard_core::RealmConfig,
+    secret: &GameSecret,
+    userid: &str,
+) {
+    let Some(pools) = st.api.realms.get(&cfg.id) else {
+        return;
+    };
+    let found = game::check_login(&pools.read, cfg.password_scheme, userid, &secret.password).await;
+    let Ok(Some((id, name))) = found else {
+        tracing::warn!(realm = %cfg.id, "game account to link at sign-up: password no longer matches");
+        return;
+    };
+    match accounts::add_link(&st.pg, account_id, &cfg.id, id as i32, &name, false).await {
+        Ok(true) => {
+            let _ = accounts::audit(
+                &st.pg,
+                Some(account_id),
+                "game_account.linked",
+                Some(&id.to_string()),
+                Some(&cfg.id),
+                None,
+                json!({ "userid": name, "via": "signup" }),
+            )
+            .await;
+        }
+        Ok(false) => tracing::warn!(realm = %cfg.id, "game account already linked"),
+        Err(e) => tracing::error!(realm = %cfg.id, error = %e, "linking the game account failed"),
     }
 }
 

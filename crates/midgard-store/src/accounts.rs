@@ -556,6 +556,21 @@ pub async fn add_link(
         == 1)
 }
 
+/// `true` if the game account belongs to a web account (any).
+pub async fn game_account_linked(
+    pool: &PgPool,
+    realm_id: &str,
+    game_account_id: i32,
+) -> Result<bool, StoreError> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM game_account_link WHERE realm_id = $1 AND game_account_id = $2)",
+    )
+    .bind(realm_id)
+    .bind(game_account_id)
+    .fetch_one(pool)
+    .await?)
+}
+
 pub async fn owns_game_account(
     pool: &PgPool,
     account_id: Uuid,

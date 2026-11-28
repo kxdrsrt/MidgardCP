@@ -11366,6 +11366,80 @@ async fn sso_provider_signs_people_in_to_the_forum() {
 }
 
 #[tokio::test]
+async fn a_game_account_made_by_hand_is_taken_over_with_its_password() {
+    let Some(env) = Env::new().await else { return };
+    let md5 = midgard_rathena::password::hash(midgard_core::PasswordScheme::Md5, "oldpass1");
+    sqlx::query(
+        "INSERT INTO login (userid, user_pass, sex, email, group_id) VALUES ('Oldtimer', ?, 'M', '', 99)",
+    )
+    .bind(&md5)
+    .execute(&env.my)
+    .await
+    .unwrap();
+    let mut c = env.client();
+    for (pw, game_pw) in [
+        ("new-master-pass-1", None),
+        ("new-master-pass-1", Some("wrong-pass")),
+    ] {
+        let mut body = json!({ "email": "old@cp.test", "username": "Oldtimer", "password": pw });
+        if let Some(g) = game_pw {
+            body["game_password"] = json!(g);
+        }
+        let (s, b) = c.post("/auth/register", body).await;
+        assert_eq!(
+            (s, b["code"].as_str()),
+            (StatusCode::CONFLICT, Some("username_taken")),
+            "without its password the name stays taken"
+        );
+    }
+    let (s, b) = c.post("/auth/register", json!({ "email": "old@cp.test", "username": "Oldtimer", "password": "new-master-pass-1", "game_password": "oldpass1" })).await;
+    assert_eq!(s, StatusCode::ACCEPTED, "{b}");
+    let id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM account WHERE email = 'old@cp.test'")
+        .fetch_one(&env.pg)
+        .await
+        .unwrap();
+    let t = midgard_store::accounts::email_token(&env.pg, id, "verify", 1)
+        .await
+        .unwrap();
+    assert_eq!(
+        c.post("/auth/verify-email", json!({ "token": t })).await.0,
+        StatusCode::NO_CONTENT
+    );
+    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM login WHERE userid = 'Oldtimer'")
+        .fetch_one(&env.my)
+        .await
+        .unwrap();
+    assert_eq!(n, 1, "no second game account");
+    let (pass, group): (String, i32) =
+        sqlx::query_as("SELECT user_pass, group_id FROM login WHERE userid = 'Oldtimer'")
+            .fetch_one(&env.my)
+            .await
+            .unwrap();
+    assert_eq!(
+        (pass, group),
+        (md5, 99),
+        "the game account is left as it was"
+    );
+    let linked: Vec<(String, bool)> =
+        sqlx::query_as("SELECT userid, created_by_cp FROM game_account_link WHERE account_id = $1")
+            .bind(id)
+            .fetch_all(&env.pg)
+            .await
+            .unwrap();
+    assert_eq!(linked, vec![("Oldtimer".to_string(), false)]);
+    let (s, b) = env
+        .client()
+        .post("/auth/register", json!({ "email": "thief@cp.test", "username": "Another One", "password": "thief-pass-123", "game_username": "Oldtimer", "game_password": "oldpass1" }))
+        .await;
+    assert_eq!(
+        (s, b["code"].as_str()),
+        (StatusCode::CONFLICT, Some("game_username_taken")),
+        "a game account that is linked already cannot be taken over: {b}"
+    );
+    env.drop().await;
+}
+
+#[tokio::test]
 async fn a_realm_can_skip_the_game_account_at_sign_up() {
     let Some(env) = Env::with_realm("signup_game_account = false").await else {
         return;

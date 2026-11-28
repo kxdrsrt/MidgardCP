@@ -190,7 +190,7 @@
   "errors": {
     "email_disposable": "Addresses of temporary mail services are not accepted. Please use your real e-mail address.",
     "username_invalid": "User name: 3–30 characters; letters (also ä, é, ñ …), digits, single spaces and . _ - only.",
-    "username_taken": "This user name is taken. Please choose another one.",
+    "username_taken": "This name belongs to a game account. If it is yours, tick \"Use a different name or password for the game\" and enter that game account's password. Otherwise please choose another name.",
     "username_reserved": "This user name is reserved. Please choose another one.",
     "game_password_required": "This password does not fit the game (6–23 characters, no spaces, no ä/ö/ü). Enter a game password below.",
     "account_exists": "An account with the address of your {{provider}} account exists already. Sign in to it (for example with a magic link), then link {{provider}} under Security.",
@@ -406,7 +406,7 @@
     "password_mismatch": "The two passwords do not match.",
     "game_username_required": "Your user name does not fit the game (4–23 characters, only A–Z, a–z, 0–9 and _, no spaces). Enter a game account name below.",
     "game_username_invalid": "Game account name: 4–23 characters, only A–Z, a–z, 0–9 and _ (no spaces, no other symbols).",
-    "game_username_taken": "This game account name is taken. Please choose another one."
+    "game_username_taken": "This game account name is taken, or the game password does not match. Please check it or choose another name."
   },
   "status": {
     "title": "Server status",
