@@ -5521,7 +5521,7 @@ async fn gdpr_export_and_delete() {
 /// The link token (after `/magic#`) and the code (`123 456`) from the newest mail to `to`.
 fn link_and_code(env: &Env, to: &str) -> (String, String) {
     let mails = env.mails.lock().unwrap();
-    let (_, subject, body) = mails
+    let (_, _, body) = mails
         .iter()
         .rev()
         .find(|(t, _, _)| t == to)
@@ -5535,7 +5535,14 @@ fn link_and_code(env: &Env, to: &str) -> (String, String) {
         .next()
         .unwrap()
         .to_string();
-    let code: String = subject.chars().filter(char::is_ascii_digit).collect();
+    let code: String = body
+        .split("code: ")
+        .nth(1)
+        .unwrap()
+        .chars()
+        .take_while(|c| c.is_ascii_digit() || *c == ' ')
+        .filter(char::is_ascii_digit)
+        .collect();
     (token, code)
 }
 
@@ -5595,18 +5602,27 @@ async fn email_link_sign_in_and_code_fallback() {
         c.post("/auth/reauth/mail", json!({})).await.0,
         StatusCode::ACCEPTED
     );
-    let subject = env
-        .mails
-        .lock()
+    let (subject, text) = {
+        let mails = env.mails.lock().unwrap();
+        let m = mails
+            .iter()
+            .rev()
+            .find(|(t, _, _)| t == "nora@cp.test")
+            .unwrap();
+        (m.1.clone(), m.2.clone())
+    };
+    assert_eq!(
+        subject, "Confirmation code",
+        "the code is not in the subject"
+    );
+    let mail_code: String = text
+        .split("code: ")
+        .nth(1)
         .unwrap()
-        .iter()
-        .rev()
-        .find(|(t, _, _)| t == "nora@cp.test")
-        .unwrap()
-        .1
-        .clone();
-    assert!(subject.starts_with("Confirmation code"), "{subject}");
-    let mail_code: String = subject.chars().filter(char::is_ascii_digit).collect();
+        .chars()
+        .take_while(|c| c.is_ascii_digit() || *c == ' ')
+        .filter(char::is_ascii_digit)
+        .collect();
     assert_eq!(
         c.post("/auth/reauth", json!({ "mail_code": "000000" }))
             .await

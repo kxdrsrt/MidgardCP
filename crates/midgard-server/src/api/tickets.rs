@@ -469,7 +469,7 @@ pub async fn admin_reply(
             &t.subject,
             &link,
         );
-        st.api.mailer.send(&player.email, &m.subject, m.body);
+        st.api.mailer.send(&player.email, m);
     }
     Ok(StatusCode::NO_CONTENT)
 }

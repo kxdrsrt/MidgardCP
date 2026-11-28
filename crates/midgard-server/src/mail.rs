@@ -1,18 +1,20 @@
 //! Outgoing mail: SMTP (lettre) or, without `mail.smtp_url`, the log (development). Sending never blocks a request.
+//! Every mail has a complete plain-text part and an HTML part (branded, see `mail.brand` in the config).
 
-use lettre::message::{Mailbox, header::ContentType};
+use lettre::message::{Mailbox, MultiPart};
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::{AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
-use midgard_core::config::MailConfig;
+use midgard_core::config::{MailBrand, MailConfig};
 
 #[derive(Clone)]
 pub enum Mailer {
     Smtp {
         transport: Box<AsyncSmtpTransport<Tokio1Executor>>,
         from: Mailbox,
+        brand: Box<MailBrand>,
     },
     Log,
-    /// Tests: mails are kept in memory.
+    /// Tests: mails are kept in memory (recipient, subject, plain-text body).
     #[cfg(test)]
     Memory(std::sync::Arc<std::sync::Mutex<Vec<(String, String, String)>>>),
 }
@@ -50,19 +52,30 @@ impl Mailer {
         Ok(Self::Smtp {
             transport: Box::new(builder.build()),
             from: cfg.from.parse()?,
+            brand: Box::new(cfg.brand.clone()),
         })
     }
 
-    /// Sends in the background; failures are logged, never shown to the requester (no account probing).
-    pub fn send(&self, to: &str, subject: &str, body: String) {
+    /// Sends in the background (plain text plus HTML); failures are logged, never shown to the requester (no account
+    /// probing).
+    pub fn send(&self, to: &str, mail: Mail) {
         match self {
-            Self::Log => tracing::info!(to, subject, "mail (no SMTP configured):\n{body}"),
+            Self::Log => tracing::info!(
+                to,
+                subject = mail.subject,
+                "mail (no SMTP configured):\n{}",
+                mail.body
+            ),
             #[cfg(test)]
             Self::Memory(m) => m
                 .lock()
                 .expect("lock")
-                .push((to.into(), subject.into(), body)),
-            Self::Smtp { transport, from } => {
+                .push((to.into(), mail.subject, mail.body)),
+            Self::Smtp {
+                transport,
+                from,
+                brand,
+            } => {
                 let msg = match to
                     .parse::<Mailbox>()
                     .map_err(anyhow::Error::from)
@@ -70,9 +83,11 @@ impl Mailer {
                         Message::builder()
                             .from(from.clone())
                             .to(to)
-                            .subject(subject)
-                            .header(ContentType::TEXT_PLAIN)
-                            .body(body)
+                            .subject(mail.subject.as_str())
+                            .multipart(MultiPart::alternative_plain_html(
+                                mail.body.clone(),
+                                mail.html(brand),
+                            ))
                             .map_err(anyhow::Error::from)
                     }) {
                     Ok(m) => m,
@@ -93,171 +108,492 @@ impl Mailer {
     }
 }
 
-pub struct Mail {
-    pub subject: String,
-    pub body: String,
+/// What a mail says. The plain-text part and the HTML part are both made from this, so they cannot drift apart.
+struct Parts<'a> {
+    greeting: String,
+    /// Paragraphs before the button; the text part puts the bare link after the last one (`text:` + newline + link).
+    intro: Vec<&'a str>,
+    /// Button label and the link behind it.
+    button: Option<(&'a str, &'a str)>,
+    /// Label (`Or enter this code:`) and the code, shown big in the HTML part.
+    code: Option<(&'a str, &'a str)>,
+    /// Small print below.
+    outro: Vec<&'a str>,
 }
 
-/// Plain-text mails in German or English (account locale).
-pub fn verify_mail(locale: &str, name: &str, link: &str) -> Mail {
-    if locale.starts_with("de") {
-        Mail {
-            subject: "E-Mail-Adresse bestätigen".into(),
-            body: format!(
-                "Hallo {name},\n\nbitte bestätige deine E-Mail-Adresse:\n{link}\n\nDer Link gilt 48 Stunden. Wenn du dich nicht registriert hast, ignoriere diese Mail.\n"
-            ),
+pub struct Mail {
+    pub subject: String,
+    /// Plain text, complete (link and code included).
+    pub body: String,
+    greeting: String,
+    sections: Vec<Section>,
+}
+
+enum Section {
+    Text(String),
+    Button(String, String),
+    Code(String, String),
+    Small(String),
+}
+
+impl Mail {
+    fn new(subject: impl Into<String>, p: &Parts) -> Self {
+        let mut body = format!("{}\n\n", p.greeting);
+        let mut sections = Vec::new();
+        let last = p.intro.len().saturating_sub(1);
+        for (i, t) in p.intro.iter().enumerate() {
+            sections.push(Section::Text((*t).into()));
+            match p.button {
+                Some((_, url)) if i == last => body.push_str(&format!("{t}:\n{url}\n\n")),
+                _ => body.push_str(&format!("{t}\n\n")),
+            }
         }
-    } else {
-        Mail {
-            subject: "Confirm your e-mail address".into(),
-            body: format!(
-                "Hello {name},\n\nplease confirm your e-mail address:\n{link}\n\nThe link is valid for 48 hours. If you did not sign up, ignore this mail.\n"
-            ),
+        if let Some((label, url)) = p.button {
+            sections.push(Section::Button(label.into(), url.into()));
         }
+        if let Some((label, code)) = p.code {
+            sections.push(Section::Code(label.into(), code.into()));
+            body.push_str(&format!("{label} {code}\n\n"));
+        }
+        for t in &p.outro {
+            sections.push(Section::Small((*t).into()));
+        }
+        body.push_str(&p.outro.join("\n"));
+        body.push('\n');
+        Self {
+            subject: subject.into(),
+            body,
+            greeting: p.greeting.clone(),
+            sections,
+        }
+    }
+
+    /// Table layout with inline CSS (mail clients ignore style sheets), one column of at most 560 px, readable on a
+    /// phone. Light body on a dark header: it keeps its look when a client darkens mails.
+    pub fn html(&self, brand: &MailBrand) -> String {
+        const FONT: &str = "Avenir Next,Helvetica Neue,Arial,sans-serif";
+        let name = esc(&brand.name);
+        let header = match brand.logo_url.as_deref() {
+            Some(url) => format!(
+                r#"<img src="{}" width="220" alt="{name}" style="display:block;margin:0 auto;border:0;width:220px;max-width:100%;height:auto">"#,
+                esc(url)
+            ),
+            None => format!(
+                r#"<span style="font:700 24px {FONT};color:#FFF3E6;letter-spacing:.04em">{name}</span>"#
+            ),
+        };
+        let p = |size: &str, color: &str, text: &str| {
+            format!(
+                r#"<p style="margin:0 0 16px;font:400 {size} {FONT};color:{color}">{}</p>"#,
+                esc(text)
+            )
+        };
+        let mut inner = p("16px/1.5", "#2A1209", &self.greeting);
+        for section in &self.sections {
+            match section {
+                Section::Text(t) => inner.push_str(&p("16px/1.5", "#2A1209", t)),
+                Section::Small(t) => inner.push_str(&p("13px/1.5", "#6B4A36", t)),
+                Section::Button(label, url) => inner.push_str(&format!(
+                    r#"<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:8px auto 24px"><tr><td align="center" bgcolor="{bg}" style="border-radius:8px"><a href="{url}" style="display:inline-block;padding:14px 32px;font:700 16px {FONT};color:{fg};text-decoration:none;border-radius:8px">{label}</a></td></tr></table>"#,
+                    bg = esc(&brand.accent_color),
+                    fg = esc(&brand.accent_text_color),
+                    url = esc(url),
+                    label = esc(label),
+                )),
+                Section::Code(label, code) => inner.push_str(&format!(
+                    r#"<p style="margin:0 0 6px;font:400 14px/1.4 {FONT};color:#6B4A36;text-align:center">{}</p><p style="margin:0 0 24px;font:700 30px/1.2 Menlo,Consolas,monospace;letter-spacing:.12em;color:#2A1209;text-align:center">{}</p>"#,
+                    esc(label),
+                    esc(code)
+                )),
+            }
+        }
+        let links = brand
+            .links
+            .iter()
+            .map(|l| {
+                format!(
+                    r#"<a href="{}" style="color:#FFC247;text-decoration:underline">{}</a>"#,
+                    esc(&l.url),
+                    esc(&l.label)
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(" &nbsp;·&nbsp; ");
+        let footer_links = if links.is_empty() {
+            String::new()
+        } else {
+            format!(r#"<p style="margin:0 0 8px">{links}</p>"#)
+        };
+        let header_bg = esc(&brand.header_color);
+        format!(
+            r##"<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>{title}</title></head>
+<body style="margin:0;padding:0;background:#EFE4D8">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#EFE4D8"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:560px;max-width:100%">
+<tr><td align="center" bgcolor="{header_bg}" style="background:{header_bg};padding:28px 24px;border-radius:12px 12px 0 0">{header}</td></tr>
+<tr><td bgcolor="#FFF3E6" style="background:#FFF3E6;padding:32px 32px 16px">{inner}</td></tr>
+<tr><td align="center" bgcolor="{header_bg}" style="background:{header_bg};padding:20px 24px;border-radius:0 0 12px 12px;font:400 12px/1.5 {FONT};color:#C9B4A3">{footer_links}<p style="margin:0">{name}</p></td></tr>
+</table>
+</td></tr></table>
+</body></html>"##,
+            title = esc(&self.subject),
+        )
     }
 }
 
-/// Sign-in by e-mail: a link for one click, and the code for typing in (when the mail is read on another device).
-pub fn login_link_mail(locale: &str, name: &str, link: &str, code: &str, minutes: i32) -> Mail {
-    if locale.starts_with("de") {
-        Mail {
-            subject: format!("Anmelden: {code}"),
-            body: format!(
-                "Hallo {name},\n\nmit einem Klick anmelden:\n{link}\n\nOder gib diesen Code ein: {code}\n\nLink und Code gelten {minutes} Minuten und nur einmal. Hast du das nicht angefordert, ignoriere diese Mail – ohne sie kommt niemand in dein Konto.\n"
-            ),
-        }
+fn esc(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
+fn de(locale: &str) -> bool {
+    locale.starts_with("de")
+}
+
+pub fn verify_mail(locale: &str, name: &str, link: &str) -> Mail {
+    if de(locale) {
+        Mail::new(
+            "E-Mail-Adresse bestätigen",
+            &Parts {
+                greeting: format!("Hallo {name},"),
+                intro: vec!["bitte bestätige deine E-Mail-Adresse"],
+                button: Some(("E-Mail bestätigen", link)),
+                code: None,
+                outro: vec![
+                    "Der Link gilt 48 Stunden. Wenn du dich nicht registriert hast, ignoriere diese Mail.",
+                ],
+            },
+        )
     } else {
-        Mail {
-            subject: format!("Sign in: {code}"),
-            body: format!(
-                "Hello {name},\n\nsign in with one click:\n{link}\n\nOr enter this code: {code}\n\nLink and code are valid for {minutes} minutes and work once. If you did not ask for this, ignore this mail – nobody gets in without it.\n"
-            ),
-        }
+        Mail::new(
+            "Confirm your e-mail address",
+            &Parts {
+                greeting: format!("Hello {name},"),
+                intro: vec!["please confirm your e-mail address"],
+                button: Some(("Confirm e-mail", link)),
+                code: None,
+                outro: vec![
+                    "The link is valid for 48 hours. If you did not sign up, ignore this mail.",
+                ],
+            },
+        )
+    }
+}
+
+/// Sign-in by e-mail: a button for one click, and the code for typing in (when the mail is read on another device).
+/// The subject does not show the code (it would be readable on a lock screen).
+pub fn login_link_mail(locale: &str, name: &str, link: &str, code: &str, minutes: i32) -> Mail {
+    if de(locale) {
+        let small = format!(
+            "Link und Code gelten {minutes} Minuten und nur einmal. Hast du das nicht angefordert, ignoriere diese Mail – ohne sie kommt niemand in dein Konto."
+        );
+        Mail::new(
+            "Anmelden",
+            &Parts {
+                greeting: format!("Hallo {name},"),
+                intro: vec!["mit einem Klick anmelden"],
+                button: Some(("Anmelden", link)),
+                code: Some(("Oder gib diesen Code ein:", code)),
+                outro: vec![&small],
+            },
+        )
+    } else {
+        let small = format!(
+            "Link and code are valid for {minutes} minutes and work once. If you did not ask for this, ignore this mail – nobody gets in without it."
+        );
+        Mail::new(
+            "Sign in",
+            &Parts {
+                greeting: format!("Hello {name},"),
+                intro: vec!["sign in with one click"],
+                button: Some(("Sign in", link)),
+                code: Some(("Or enter this code:", code)),
+                outro: vec![&small],
+            },
+        )
     }
 }
 
 /// Confirms a sensitive step for an account without a password (code only; no link).
 pub fn confirm_code_mail(locale: &str, name: &str, code: &str, minutes: i32) -> Mail {
-    if locale.starts_with("de") {
-        Mail {
-            subject: format!("Bestätigungscode: {code}"),
-            body: format!(
-                "Hallo {name},\n\ndein Code, um den Schritt in deinem Konto zu bestätigen: {code}\n\nEr gilt {minutes} Minuten und nur einmal. Warst du das nicht, ändere sofort die Sicherheit deines E-Mail-Postfachs.\n"
-            ),
-        }
+    if de(locale) {
+        let small = format!(
+            "Er gilt {minutes} Minuten und nur einmal. Warst du das nicht, ändere sofort die Sicherheit deines E-Mail-Postfachs."
+        );
+        Mail::new(
+            "Bestätigungscode",
+            &Parts {
+                greeting: format!("Hallo {name},"),
+                intro: vec!["hier ist dein Code, um den Schritt in deinem Konto zu bestätigen"],
+                button: None,
+                code: Some(("Dein Code:", code)),
+                outro: vec![&small],
+            },
+        )
     } else {
-        Mail {
-            subject: format!("Confirmation code: {code}"),
-            body: format!(
-                "Hello {name},\n\nyour code to confirm the step in your account: {code}\n\nIt is valid for {minutes} minutes and works once. If this was not you, secure your mailbox right away.\n"
-            ),
-        }
+        let small = format!(
+            "It is valid for {minutes} minutes and works once. If this was not you, secure your mailbox right away."
+        );
+        Mail::new(
+            "Confirmation code",
+            &Parts {
+                greeting: format!("Hello {name},"),
+                intro: vec!["here is your code to confirm the step in your account"],
+                button: None,
+                code: Some(("Your code:", code)),
+                outro: vec![&small],
+            },
+        )
     }
 }
 
 /// Sign-up without a password: the account is made when the link is opened or the code entered.
 pub fn signup_link_mail(locale: &str, name: &str, link: &str, code: &str, minutes: i32) -> Mail {
-    if locale.starts_with("de") {
-        Mail {
-            subject: format!("Konto anlegen: {code}"),
-            body: format!(
-                "Hallo {name},\n\nmit einem Klick dein Konto anlegen und anmelden:\n{link}\n\nOder gib diesen Code ein: {code}\n\nLink und Code gelten {minutes} Minuten. Wolltest du dich nicht registrieren, ignoriere diese Mail; dann wird nichts angelegt.\n"
-            ),
-        }
+    if de(locale) {
+        let small = format!(
+            "Link und Code gelten {minutes} Minuten. Wolltest du dich nicht registrieren, ignoriere diese Mail; dann wird nichts angelegt."
+        );
+        Mail::new(
+            "Konto anlegen",
+            &Parts {
+                greeting: format!("Hallo {name},"),
+                intro: vec!["mit einem Klick dein Konto anlegen und anmelden"],
+                button: Some(("Konto anlegen", link)),
+                code: Some(("Oder gib diesen Code ein:", code)),
+                outro: vec![&small],
+            },
+        )
     } else {
-        Mail {
-            subject: format!("Create your account: {code}"),
-            body: format!(
-                "Hello {name},\n\ncreate your account and sign in with one click:\n{link}\n\nOr enter this code: {code}\n\nLink and code are valid for {minutes} minutes. If you did not want to sign up, ignore this mail; nothing is created.\n"
-            ),
-        }
+        let small = format!(
+            "Link and code are valid for {minutes} minutes. If you did not want to sign up, ignore this mail; nothing is created."
+        );
+        Mail::new(
+            "Create your account",
+            &Parts {
+                greeting: format!("Hello {name},"),
+                intro: vec!["create your account and sign in with one click"],
+                button: Some(("Create account", link)),
+                code: Some(("Or enter this code:", code)),
+                outro: vec![&small],
+            },
+        )
     }
 }
 
 /// Sent when somebody registers with an address that already has an account (the API answers the same either way).
 pub fn already_registered_mail(locale: &str, name: &str, link: &str) -> Mail {
-    if locale.starts_with("de") {
-        Mail {
-            subject: "Es gibt bereits ein Konto mit dieser Adresse".into(),
-            body: format!(
-                "Hallo {name},\n\njemand wollte mit dieser E-Mail-Adresse ein neues Konto anlegen. Es gibt aber schon eines.\nPasswort vergessen? Hier kannst du ein neues setzen:\n{link}\n\nWenn du das nicht warst, ignoriere diese Mail.\n"
-            ),
-        }
+    if de(locale) {
+        Mail::new(
+            "Es gibt bereits ein Konto mit dieser Adresse",
+            &Parts {
+                greeting: format!("Hallo {name},"),
+                intro: vec![
+                    "jemand wollte mit dieser E-Mail-Adresse ein neues Konto anlegen. Es gibt aber schon eines.",
+                    "Passwort vergessen? Hier kannst du ein neues setzen",
+                ],
+                button: Some(("Neues Passwort setzen", link)),
+                code: None,
+                outro: vec!["Wenn du das nicht warst, ignoriere diese Mail."],
+            },
+        )
     } else {
-        Mail {
-            subject: "An account with this address already exists".into(),
-            body: format!(
-                "Hello {name},\n\nsomebody tried to register a new account with this e-mail address, but one already exists.\nForgot your password? Set a new one here:\n{link}\n\nIf this was not you, ignore this mail.\n"
-            ),
-        }
+        Mail::new(
+            "An account with this address already exists",
+            &Parts {
+                greeting: format!("Hello {name},"),
+                intro: vec![
+                    "somebody tried to register a new account with this e-mail address, but one already exists.",
+                    "Forgot your password? Set a new one here",
+                ],
+                button: Some(("Set a new password", link)),
+                code: None,
+                outro: vec!["If this was not you, ignore this mail."],
+            },
+        )
     }
 }
 
 pub fn reset_mail(locale: &str, name: &str, link: &str) -> Mail {
-    if locale.starts_with("de") {
-        Mail {
-            subject: "Passwort zurücksetzen".into(),
-            body: format!(
-                "Hallo {name},\n\nüber diesen Link setzt du ein neues Passwort:\n{link}\n\nDer Link gilt 1 Stunde. Danach sind alle Sitzungen abgemeldet. Wenn du das nicht angefordert hast, ignoriere diese Mail.\n"
-            ),
-        }
+    if de(locale) {
+        Mail::new(
+            "Passwort zurücksetzen",
+            &Parts {
+                greeting: format!("Hallo {name},"),
+                intro: vec!["über diesen Link setzt du ein neues Passwort"],
+                button: Some(("Passwort zurücksetzen", link)),
+                code: None,
+                outro: vec![
+                    "Der Link gilt 1 Stunde. Danach sind alle Sitzungen abgemeldet. Wenn du das nicht angefordert hast, ignoriere diese Mail.",
+                ],
+            },
+        )
     } else {
-        Mail {
-            subject: "Reset your password".into(),
-            body: format!(
-                "Hello {name},\n\nset a new password with this link:\n{link}\n\nThe link is valid for 1 hour. All sessions are signed out afterwards. If you did not ask for this, ignore this mail.\n"
-            ),
-        }
+        Mail::new(
+            "Reset your password",
+            &Parts {
+                greeting: format!("Hello {name},"),
+                intro: vec!["set a new password with this link"],
+                button: Some(("Reset password", link)),
+                code: None,
+                outro: vec![
+                    "The link is valid for 1 hour. All sessions are signed out afterwards. If you did not ask for this, ignore this mail.",
+                ],
+            },
+        )
     }
 }
 
 /// Staff answered a support ticket.
 pub fn ticket_answered_mail(locale: &str, name: &str, subject: &str, link: &str) -> Mail {
-    if locale.starts_with("de") {
-        Mail {
-            subject: format!("Antwort auf dein Ticket: {subject}"),
-            body: format!(
-                "Hallo {name},\n\ndas Team hat auf dein Ticket „{subject}“ geantwortet:\n{link}\n\nAntworte bitte dort, nicht auf diese Mail.\n"
-            ),
-        }
+    if de(locale) {
+        let intro = format!("das Team hat auf dein Ticket „{subject}“ geantwortet");
+        Mail::new(
+            format!("Antwort auf dein Ticket: {subject}"),
+            &Parts {
+                greeting: format!("Hallo {name},"),
+                intro: vec![&intro],
+                button: Some(("Ticket öffnen", link)),
+                code: None,
+                outro: vec!["Antworte bitte dort, nicht auf diese Mail."],
+            },
+        )
     } else {
-        Mail {
-            subject: format!("Reply to your ticket: {subject}"),
-            body: format!(
-                "Hello {name},\n\nthe team replied to your ticket \"{subject}\":\n{link}\n\nPlease answer there, not to this mail.\n"
-            ),
-        }
+        let intro = format!("the team replied to your ticket \"{subject}\"");
+        Mail::new(
+            format!("Reply to your ticket: {subject}"),
+            &Parts {
+                greeting: format!("Hello {name},"),
+                intro: vec![&intro],
+                button: Some(("Open ticket", link)),
+                code: None,
+                outro: vec!["Please answer there, not to this mail."],
+            },
+        )
     }
 }
 
 /// Sent to the old address after an account was deleted (by its owner or by staff on request).
 pub fn account_deleted_mail(locale: &str, name: &str) -> Mail {
-    if locale.starts_with("de") {
-        Mail {
-            subject: "Dein Konto wurde gelöscht".into(),
-            body: format!(
-                "Hallo {name},\n\ndein Web-Konto wurde gelöscht: Anmeldung, E-Mail-Adresse, Verknüpfungen, Tickets und wartende Inbox-Einträge sind entfernt.\nBuchungen, Sicherheitsprotokoll und Vote-Verlauf bleiben ohne Bezug zu dir erhalten.\nDeine Spielkonten im Spiel selbst sind davon nicht betroffen.\n\nWar das nicht deine Absicht, melde dich beim Team.\n"
-            ),
-        }
+    if de(locale) {
+        Mail::new(
+            "Dein Konto wurde gelöscht",
+            &Parts {
+                greeting: format!("Hallo {name},"),
+                intro: vec![
+                    "dein Web-Konto wurde gelöscht: Anmeldung, E-Mail-Adresse, Verknüpfungen, Tickets und wartende Inbox-Einträge sind entfernt. Buchungen, Sicherheitsprotokoll und Vote-Verlauf bleiben ohne Bezug zu dir erhalten.",
+                    "Deine Spielkonten im Spiel selbst sind davon nicht betroffen.",
+                ],
+                button: None,
+                code: None,
+                outro: vec!["War das nicht deine Absicht, melde dich beim Team."],
+            },
+        )
     } else {
-        Mail {
-            subject: "Your account was deleted".into(),
-            body: format!(
-                "Hello {name},\n\nyour web account was deleted: sign-in, e-mail address, links, tickets and waiting inbox entries are gone.\nBookings, the security log and the vote history stay without a link to you.\nYour game accounts in the game itself are not affected.\n\nIf you did not mean to do this, contact the team.\n"
-            ),
-        }
+        Mail::new(
+            "Your account was deleted",
+            &Parts {
+                greeting: format!("Hello {name},"),
+                intro: vec![
+                    "your web account was deleted: sign-in, e-mail address, links, tickets and waiting inbox entries are gone. Bookings, the security log and the vote history stay without a link to you.",
+                    "Your game accounts in the game itself are not affected.",
+                ],
+                button: None,
+                code: None,
+                outro: vec!["If you did not mean to do this, contact the team."],
+            },
+        )
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
     fn passwords_only_over_tls() {
-        assert!(super::encrypted("smtps://resend@smtp.resend.com:465"));
-        assert!(super::encrypted(
-            "smtp://resend@smtp.resend.com:587?tls=required"
-        ));
-        assert!(!super::encrypted("smtp://resend@smtp.resend.com:587"));
-        assert!(!super::encrypted("smtp://x@y:587?tls=opportunistic"));
+        assert!(encrypted("smtps://resend@smtp.resend.com:465"));
+        assert!(encrypted("smtp://resend@smtp.resend.com:587?tls=required"));
+        assert!(!encrypted("smtp://resend@smtp.resend.com:587"));
+        assert!(!encrypted("smtp://x@y:587?tls=opportunistic"));
+    }
+
+    fn brand() -> MailBrand {
+        MailBrand {
+            name: "BurningRO".into(),
+            logo_url: Some("https://cp.test/media/site/logo-1.png".into()),
+            accent_color: "#FF7A00".into(),
+            links: vec![midgard_core::config::MailLink {
+                label: "Forum".into(),
+                url: "https://board.test".into(),
+            }],
+            ..MailBrand::default()
+        }
+    }
+
+    #[test]
+    fn sign_in_mail_has_a_button_a_code_and_a_complete_text_part() {
+        let m = login_link_mail("en", "Ann", "https://cp.test/magic#tok", "123 456", 15);
+        assert_eq!(m.subject, "Sign in", "the code is not in the subject");
+        // text part: link and code stay
+        assert!(
+            m.body
+                .contains("sign in with one click:\nhttps://cp.test/magic#tok")
+        );
+        assert!(m.body.contains("Or enter this code: 123 456"));
+        let html = m.html(&brand());
+        assert!(html.contains(r#"href="https://cp.test/magic#tok""#));
+        assert!(html.contains(">Sign in</a>"), "button, not a bare URL");
+        assert!(html.contains("bgcolor=\"#FF7A00\""));
+        assert!(html.contains("123 456"));
+        assert!(html.contains(r#"src="https://cp.test/media/site/logo-1.png""#));
+        assert!(html.contains(r#"href="https://board.test""#));
+        assert!(
+            !html.contains(">https://cp.test/magic#tok<"),
+            "URL is not shown as text"
+        );
+    }
+
+    #[test]
+    fn german_mails_follow_the_account_language() {
+        let m = login_link_mail("de-AT", "Ann", "https://cp.test/magic#t", "111 222", 15);
+        assert_eq!(m.subject, "Anmelden");
+        assert!(m.html(&brand()).contains(">Anmelden</a>"));
+        assert!(
+            reset_mail("de", "Ann", "https://cp.test/r")
+                .html(&brand())
+                .contains("Passwort zurücksetzen")
+        );
+        assert!(
+            verify_mail("en", "Ann", "https://cp.test/v")
+                .html(&brand())
+                .contains("Confirm e-mail")
+        );
+    }
+
+    #[test]
+    fn user_supplied_text_is_escaped_in_html() {
+        let m = ticket_answered_mail(
+            "en",
+            "<b>Ann</b>",
+            "\"><script>x</script>",
+            "https://cp.test/t?a=1&b=2",
+        );
+        let html = m.html(&MailBrand::default());
+        assert!(!html.contains("<script>"));
+        assert!(!html.contains("<b>Ann"));
+        assert!(html.contains("a=1&amp;b=2"));
+        // the text part is raw text
+        assert!(m.body.contains("a=1&b=2"));
+    }
+
+    #[test]
+    fn without_a_logo_the_header_shows_the_name() {
+        let html = verify_mail("en", "Ann", "https://cp.test/v").html(&MailBrand::default());
+        assert!(html.contains("MidgardCP"));
+        assert!(!html.contains("<img"));
     }
 }

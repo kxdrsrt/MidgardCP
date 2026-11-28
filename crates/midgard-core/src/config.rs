@@ -760,6 +760,99 @@ pub struct MailConfig {
     /// log. Without this flag such an instance refuses to start.
     #[serde(default)]
     pub log_only: bool,
+    /// Look of the HTML part of the mails.
+    #[serde(default)]
+    pub brand: MailBrand,
+}
+
+/// Header, button colour and footer of the HTML mails (every mail also has a complete plain-text part).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MailBrand {
+    /// Shown in the header when there is no logo, and in the footer.
+    #[serde(default = "default_brand_name")]
+    pub name: String,
+    /// Absolute https URL of a logo for the header (light lettering on the header colour, shown 220 px wide), e.g.
+    /// `https://cp.example.org/media/site/logo-1.png` after uploading it under Staff → Theme.
+    #[serde(default)]
+    pub logo_url: Option<String>,
+    /// `#rrggbb` of the header band.
+    #[serde(default = "default_header_color")]
+    pub header_color: String,
+    /// `#rrggbb` of the button.
+    #[serde(default = "default_accent_color")]
+    pub accent_color: String,
+    /// `#rrggbb` of the button text.
+    #[serde(default = "default_accent_text_color")]
+    pub accent_text_color: String,
+    /// Links in the footer, e.g. the forum and a Discord invite.
+    #[serde(default)]
+    pub links: Vec<MailLink>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MailLink {
+    pub label: String,
+    pub url: String,
+}
+
+fn default_brand_name() -> String {
+    "MidgardCP".into()
+}
+
+fn default_header_color() -> String {
+    "#171008".into()
+}
+
+fn default_accent_color() -> String {
+    "#F2AF48".into()
+}
+
+fn default_accent_text_color() -> String {
+    "#171008".into()
+}
+
+impl Default for MailBrand {
+    fn default() -> Self {
+        Self {
+            name: default_brand_name(),
+            logo_url: None,
+            header_color: default_header_color(),
+            accent_color: default_accent_color(),
+            accent_text_color: default_accent_text_color(),
+            links: Vec::new(),
+        }
+    }
+}
+
+impl MailBrand {
+    /// Colours must be `#rrggbb` and URLs absolute http(s): the values go into the HTML of every mail.
+    pub fn check(&self) -> Result<(), String> {
+        let hex = |c: &str| {
+            c.len() == 7 && c.starts_with('#') && c[1..].bytes().all(|b| b.is_ascii_hexdigit())
+        };
+        for (k, c) in [
+            ("header_color", &self.header_color),
+            ("accent_color", &self.accent_color),
+            ("accent_text_color", &self.accent_text_color),
+        ] {
+            if !hex(c) {
+                return Err(format!("mail.brand.{k} must look like #rrggbb"));
+            }
+        }
+        let web = |u: &str| u.starts_with("https://") || u.starts_with("http://");
+        if self.logo_url.as_deref().is_some_and(|u| !web(u)) {
+            return Err("mail.brand.logo_url must be an absolute http(s) URL".into());
+        }
+        if let Some(l) = self.links.iter().find(|l| !web(&l.url)) {
+            return Err(format!(
+                "mail.brand.links: {} is not an absolute http(s) URL",
+                l.url
+            ));
+        }
+        Ok(())
+    }
 }
 
 fn default_mail_from() -> String {
@@ -773,6 +866,7 @@ impl Default for MailConfig {
             smtp_password_env: None,
             from: default_mail_from(),
             log_only: false,
+            brand: MailBrand::default(),
         }
     }
 }
@@ -1117,6 +1211,7 @@ impl Config {
                 "security.trusted_proxies: {bad:?} is not an address or network (e.g. 10.0.0.0/8)"
             )));
         }
+        self.mail.brand.check().map_err(ConfigError::Invalid)?;
         if let Some(s3) = self.asset_bucket() {
             s3.check()
                 .map_err(|e| ConfigError::Invalid(format!("assets.s3: {e}")))?;
@@ -1405,6 +1500,21 @@ mod tests {
         assert!(parse(&format!("{https}[mail]\nlog_only = true\n")).is_ok());
         assert!(parse(&format!("{https}[mail]\nsmtp_url = \"smtp://mail:587\"\n")).is_ok());
         assert!(parse("[server]\npublic_url = \"http://localhost:8080\"\n").is_ok());
+    }
+
+    #[test]
+    fn mail_brand_colours_and_urls_are_checked() {
+        let ok = "[mail.brand]\nname = \"BurningRO\"\nlogo_url = \"https://cp.example.org/l.png\"\naccent_color = \"#FF7A00\"\n[[mail.brand.links]]\nlabel = \"Forum\"\nurl = \"https://board.example.org\"\n";
+        assert!(parse(ok).is_ok());
+        assert!(parse("[mail.brand]\naccent_color = \"orange\"\n").is_err());
+        assert!(parse("[mail.brand]\nheader_color = \"#12\\\"><b>\"\n").is_err());
+        assert!(parse("[mail.brand]\nlogo_url = \"/media/site/logo-1.png\"\n").is_err());
+        assert!(
+            parse(
+                "[mail.brand]\n[[mail.brand.links]]\nlabel = \"x\"\nurl = \"javascript:alert(1)\"\n"
+            )
+            .is_err()
+        );
     }
 
     #[test]

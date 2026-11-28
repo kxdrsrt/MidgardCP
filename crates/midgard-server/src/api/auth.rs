@@ -145,7 +145,7 @@ pub(crate) async fn send_verification(st: &AppState, a: &Account) -> ApiResult<(
     let token = accounts::email_token(&st.pg, a.id, "verify", 48).await?;
     let link = format!("{}/verify?token={token}", st.api.public_url());
     let m = mail::verify_mail(&a.locale, &a.display_name, &link);
-    st.api.mailer.send(&a.email, &m.subject, m.body);
+    st.api.mailer.send(&a.email, m);
     Ok(())
 }
 
@@ -325,7 +325,7 @@ pub async fn register(
                 let link = format!("{}/reset", st.api.public_url());
                 let m =
                     mail::already_registered_mail(&existing.locale, &existing.display_name, &link);
-                st.api.mailer.send(&existing.email, &m.subject, m.body);
+                st.api.mailer.send(&existing.email, m);
             }
         }
     }
@@ -586,7 +586,7 @@ async fn send_login_link(st: &AppState, a: &Account) -> ApiResult<()> {
         &shown,
         CODE_MINUTES,
     );
-    st.api.mailer.send(&a.email, &m.subject, m.body);
+    st.api.mailer.send(&a.email, m);
     Ok(())
 }
 
@@ -633,7 +633,7 @@ pub(crate) async fn signup_by_mail(
         Some(a) => {
             let link = format!("{}/reset", st.api.public_url());
             let m = mail::already_registered_mail(&a.locale, &a.display_name, &link);
-            st.api.mailer.send(&a.email, &m.subject, m.body);
+            st.api.mailer.send(&a.email, m);
         }
         None => {
             let (code, shown, token) = new_code_and_link();
@@ -650,7 +650,7 @@ pub(crate) async fn signup_by_mail(
             )
             .await?;
             let m = mail::signup_link_mail(loc, name, &magic_url(st, &token), &shown, CODE_MINUTES);
-            st.api.mailer.send(email, &m.subject, m.body);
+            st.api.mailer.send(email, m);
         }
     }
     Ok(())
@@ -908,7 +908,7 @@ pub async fn reauth_mail(
     )
     .await?;
     let m = mail::confirm_code_mail(&a.locale, &a.display_name, &shown, CODE_MINUTES);
-    st.api.mailer.send(&a.email, &m.subject, m.body);
+    st.api.mailer.send(&a.email, m);
     Ok(StatusCode::ACCEPTED)
 }
 
@@ -1023,7 +1023,7 @@ pub async fn reset_request(
         let token = accounts::email_token(&st.pg, a.id, "reset", 1).await?;
         let link = format!("{}/reset?token={token}", st.api.public_url());
         let m = mail::reset_mail(&a.locale, &a.display_name, &link);
-        st.api.mailer.send(&a.email, &m.subject, m.body);
+        st.api.mailer.send(&a.email, m);
     }
     Ok(StatusCode::ACCEPTED)
 }
