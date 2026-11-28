@@ -5,7 +5,11 @@ import en from './en.json'
 
 const KEY = 'midgard.lang'
 const stored = localStorage.getItem(KEY)
-const browser = navigator.language.toLowerCase().startsWith('de') ? 'de' : 'en'
+// The first language of the browser list that the site has (de or en); English otherwise.
+const browser =
+  (navigator.languages?.length ? navigator.languages : [navigator.language])
+    .map((l) => l.toLowerCase().split('-')[0])
+    .find((l) => l === 'de' || l === 'en') ?? 'en'
 
 void i18n.use(initReactI18next).init({
   resources: { de: { translation: de }, en: { translation: en } },
@@ -14,10 +18,15 @@ void i18n.use(initReactI18next).init({
   interpolation: { escapeValue: false },
 })
 
+// Only a choice made on the site is remembered; without one the page keeps following the browser language.
 i18n.on('languageChanged', (lng) => {
-  localStorage.setItem(KEY, lng)
   document.documentElement.lang = lng
 })
+
+export function chooseLanguage(lng: 'de' | 'en') {
+  localStorage.setItem(KEY, lng)
+  return i18n.changeLanguage(lng)
+}
 document.documentElement.lang = i18n.language
 
 export function errorText(t: (k: string) => string, e: unknown): string {

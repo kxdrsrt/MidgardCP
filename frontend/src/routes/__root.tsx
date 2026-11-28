@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { post } from '@/lib/api'
+import { chooseLanguage } from '@/i18n'
 import { SocialIcon } from '@/components/social-icon'
 import { RealmChips } from '@/components/public/realm-chips'
 import { useDownloads, usePages } from '@/lib/content'
@@ -162,7 +163,7 @@ function Header() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuRadioGroup value={i18n.resolvedLanguage} onValueChange={(l) => i18n.changeLanguage(l)}>
+              <DropdownMenuRadioGroup value={i18n.resolvedLanguage} onValueChange={(l) => chooseLanguage(l === 'de' ? 'de' : 'en')}>
                 <DropdownMenuRadioItem value="de">Deutsch</DropdownMenuRadioItem>
                 <DropdownMenuRadioItem value="en">English</DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
