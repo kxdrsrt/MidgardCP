@@ -33,7 +33,7 @@ function Home() {
         <p className={`max-w-2xl text-lg text-balance sm:text-xl ${site?.hero_url ? 'text-foreground/90' : 'text-muted-foreground'}`}>{site?.tagline || t('home.lead')}</p>
         <div className="flex flex-wrap gap-3 pt-2">
           {hasDownloads && (
-            <Button asChild size="lg" className="shadow-md">
+            <Button asChild size="lg" className="cta-download shadow-md">
               <Link to="/downloads"><Download /> {t('home.download')}</Link>
             </Button>
           )}

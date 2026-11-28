@@ -258,4 +258,38 @@
       transform: scale(0.6);
     }
   }
+
+  /* The download button draws the eye without shouting: the arrow dips now and then and a soft sheen crosses the
+  button every few seconds. Both stop for people who asked for less motion. */
+  @media (prefers-reduced-motion: no-preference) {
+    .cta-download {
+      position: relative;
+      overflow: hidden;
+    }
+    .cta-download > svg {
+      animation: download-dip 2.4s ease-in-out infinite;
+    }
+    .cta-download::after {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 -60%;
+      width: 40%;
+      background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.28), transparent);
+      transform: skewX(-18deg) translateX(0);
+      animation: download-sheen 5s ease-in-out 1.5s infinite;
+      pointer-events: none;
+    }
+    .cta-download:hover > svg {
+      animation-duration: 0.9s;
+    }
+    @keyframes download-dip {
+      0%, 55%, 100% { transform: translateY(0); }
+      70% { transform: translateY(3px); }
+      85% { transform: translateY(-1px); }
+    }
+    @keyframes download-sheen {
+      0%, 60% { transform: skewX(-18deg) translateX(0); }
+      100% { transform: skewX(-18deg) translateX(450%); }
+    }
+  }
 }
