@@ -124,6 +124,24 @@ fn hero_url(file: &str) -> String {
     format!("/media/site/{file}")
 }
 
+/// What the page head needs for link previews: name, tagline, banner and logo (paths below `/media/site/`).
+pub struct PageMeta {
+    pub name: String,
+    pub tagline: String,
+    pub hero_url: Option<String>,
+    pub logo_url: Option<String>,
+}
+
+pub async fn page_meta(st: &AppState) -> PageMeta {
+    let doc = stored(st).await.unwrap_or_default();
+    PageMeta {
+        name: doc.name,
+        tagline: doc.tagline,
+        hero_url: doc.hero.as_deref().map(hero_url),
+        logo_url: super::theme::logo_url(st).await,
+    }
+}
+
 /// Everything the landing page shows besides status and news.
 #[utoipa::path(get, path = "/site", tag = "public", responses((status = OK, body = SiteView, description = "Success")))]
 pub async fn site(State(st): State<AppState>) -> ApiResult<Json<SiteView>> {

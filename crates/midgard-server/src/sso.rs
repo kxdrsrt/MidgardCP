@@ -272,7 +272,7 @@ pub async fn me(
             return no_store(Redirect::to(&format!("/sso/authorize?{}", p.query)).into_response());
         }
     }
-    crate::spa::serve(method, uri, headers).await
+    crate::spa::serve(State(st), method, uri, headers).await
 }
 
 #[derive(Deserialize)]

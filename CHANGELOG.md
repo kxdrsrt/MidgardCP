@@ -8,6 +8,7 @@ changes; they are always listed under **Breaking**.
 
 ### Added
 
+- Link previews: the page head carries the site name, tagline and Open Graph / Twitter tags with a picture (`server.preview_image_url`, else the banner, else the logo), so shared links look right in Discord, Telegram and social sites. In mails the account name is bold and the code sits in a box.
 - Master account: sign-up asks for a user name and a password (also after Discord/Google/Apple/Steam); the same name becomes the login name and the name of a game account in every realm (`signup_game_account` per realm), made once the e-mail address is confirmed (sealed password in `account.signup_secret`, optional separate game name and game password). Sign-in works with the e-mail address or the user name. A provider with a confirmed address finishes at once; Steam still confirms by mail.
 - The master account name may hold letters (also accented Latin ones), digits, single spaces and `. _ -` (3–30 characters); the game needs `A-Z a-z 0-9 _` (4–23) as name and printable ASCII without spaces as password, so a name or password that does not fit asks for a separate game name (`game_username`) or game password. The sign-up form lists the allowed characters; the gender question is gone (characters pick their gender in the game).
 - Throw-away mail services are refused at sign-up (`security.block_disposable_email`, built-in list from disposable-email-domains (CC0), `email_domain_block`, `email_domain_allow`).

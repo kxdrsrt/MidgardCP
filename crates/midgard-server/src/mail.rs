@@ -110,7 +110,9 @@ impl Mailer {
 
 /// What a mail says. The plain-text part and the HTML part are both made from this, so they cannot drift apart.
 struct Parts<'a> {
-    greeting: String,
+    /// `Hello ` and the account name: the name is bold in the HTML part.
+    hello: &'a str,
+    name: &'a str,
     /// Paragraphs before the button; the text part puts the bare link after the last one (`text:` + newline + link).
     intro: Vec<&'a str>,
     /// Button label and the link behind it.
@@ -125,7 +127,8 @@ pub struct Mail {
     pub subject: String,
     /// Plain text, complete (link and code included).
     pub body: String,
-    greeting: String,
+    hello: String,
+    name: String,
     sections: Vec<Section>,
 }
 
@@ -138,7 +141,7 @@ enum Section {
 
 impl Mail {
     fn new(subject: impl Into<String>, p: &Parts) -> Self {
-        let mut body = format!("{}\n\n", p.greeting);
+        let mut body = format!("{}{},\n\n", p.hello, p.name);
         let mut sections = Vec::new();
         let last = p.intro.len().saturating_sub(1);
         for (i, t) in p.intro.iter().enumerate() {
@@ -163,7 +166,8 @@ impl Mail {
         Self {
             subject: subject.into(),
             body,
-            greeting: p.greeting.clone(),
+            hello: p.hello.into(),
+            name: p.name.into(),
             sections,
         }
     }
@@ -189,7 +193,11 @@ impl Mail {
                 esc(text)
             )
         };
-        let mut inner = p("16px/1.5", "#2A1209", &self.greeting);
+        let mut inner = format!(
+            r#"<p style="margin:0 0 16px;font:400 16px/1.5 {FONT};color:#2A1209">{}<strong>{}</strong>,</p>"#,
+            esc(&self.hello),
+            esc(&self.name)
+        );
         for section in &self.sections {
             match section {
                 Section::Text(t) => inner.push_str(&p("16px/1.5", "#2A1209", t)),
@@ -202,9 +210,12 @@ impl Mail {
                     label = esc(label),
                 )),
                 Section::Code(label, code) => inner.push_str(&format!(
-                    r#"<p style="margin:0 0 6px;font:400 14px/1.4 {FONT};color:#6B4A36;text-align:center">{}</p><p style="margin:0 0 24px;font:700 30px/1.2 Menlo,Consolas,monospace;letter-spacing:.12em;color:#2A1209;text-align:center">{}</p>"#,
-                    esc(label),
-                    esc(code)
+                    r#"<p style="margin:0 0 8px;font:400 14px/1.4 {FONT};color:#6B4A36;text-align:center">{label}</p><table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto 24px"><tr><td align="center" bgcolor="{bg}" style="background:{bg};border:2px solid {edge};border-radius:10px;padding:14px 26px"><span style="font:700 34px/1.1 Menlo,Consolas,'Courier New',monospace;letter-spacing:.16em;color:#FFC247;-webkit-user-select:all;user-select:all">{code}</span></td></tr></table>"#,
+                    label = esc(label),
+                    // groups stay together on one line
+                    code = esc(code).replace(' ', "&nbsp;"),
+                    bg = esc(&brand.header_color),
+                    edge = esc(&brand.accent_color),
                 )),
             }
         }
@@ -260,7 +271,8 @@ pub fn verify_mail(locale: &str, name: &str, link: &str) -> Mail {
         Mail::new(
             "E-Mail-Adresse bestätigen",
             &Parts {
-                greeting: format!("Hallo {name},"),
+                hello: "Hallo ",
+                name,
                 intro: vec!["bitte bestätige deine E-Mail-Adresse"],
                 button: Some(("E-Mail bestätigen", link)),
                 code: None,
@@ -273,7 +285,8 @@ pub fn verify_mail(locale: &str, name: &str, link: &str) -> Mail {
         Mail::new(
             "Confirm your e-mail address",
             &Parts {
-                greeting: format!("Hello {name},"),
+                hello: "Hello ",
+                name,
                 intro: vec!["please confirm your e-mail address"],
                 button: Some(("Confirm e-mail", link)),
                 code: None,
@@ -295,7 +308,8 @@ pub fn login_link_mail(locale: &str, name: &str, link: &str, code: &str, minutes
         Mail::new(
             "Anmelden",
             &Parts {
-                greeting: format!("Hallo {name},"),
+                hello: "Hallo ",
+                name,
                 intro: vec!["mit einem Klick anmelden"],
                 button: Some(("Anmelden", link)),
                 code: Some(("Oder gib diesen Code ein:", code)),
@@ -309,7 +323,8 @@ pub fn login_link_mail(locale: &str, name: &str, link: &str, code: &str, minutes
         Mail::new(
             "Sign in",
             &Parts {
-                greeting: format!("Hello {name},"),
+                hello: "Hello ",
+                name,
                 intro: vec!["sign in with one click"],
                 button: Some(("Sign in", link)),
                 code: Some(("Or enter this code:", code)),
@@ -328,7 +343,8 @@ pub fn confirm_code_mail(locale: &str, name: &str, code: &str, minutes: i32) -> 
         Mail::new(
             "Bestätigungscode",
             &Parts {
-                greeting: format!("Hallo {name},"),
+                hello: "Hallo ",
+                name,
                 intro: vec!["hier ist dein Code, um den Schritt in deinem Konto zu bestätigen"],
                 button: None,
                 code: Some(("Dein Code:", code)),
@@ -342,7 +358,8 @@ pub fn confirm_code_mail(locale: &str, name: &str, code: &str, minutes: i32) -> 
         Mail::new(
             "Confirmation code",
             &Parts {
-                greeting: format!("Hello {name},"),
+                hello: "Hello ",
+                name,
                 intro: vec!["here is your code to confirm the step in your account"],
                 button: None,
                 code: Some(("Your code:", code)),
@@ -361,7 +378,8 @@ pub fn signup_link_mail(locale: &str, name: &str, link: &str, code: &str, minute
         Mail::new(
             "Konto anlegen",
             &Parts {
-                greeting: format!("Hallo {name},"),
+                hello: "Hallo ",
+                name,
                 intro: vec!["mit einem Klick dein Konto anlegen und anmelden"],
                 button: Some(("Konto anlegen", link)),
                 code: Some(("Oder gib diesen Code ein:", code)),
@@ -375,7 +393,8 @@ pub fn signup_link_mail(locale: &str, name: &str, link: &str, code: &str, minute
         Mail::new(
             "Create your account",
             &Parts {
-                greeting: format!("Hello {name},"),
+                hello: "Hello ",
+                name,
                 intro: vec!["create your account and sign in with one click"],
                 button: Some(("Create account", link)),
                 code: Some(("Or enter this code:", code)),
@@ -391,7 +410,8 @@ pub fn already_registered_mail(locale: &str, name: &str, link: &str) -> Mail {
         Mail::new(
             "Es gibt bereits ein Konto mit dieser Adresse",
             &Parts {
-                greeting: format!("Hallo {name},"),
+                hello: "Hallo ",
+                name,
                 intro: vec![
                     "jemand wollte mit dieser E-Mail-Adresse ein neues Konto anlegen. Es gibt aber schon eines.",
                     "Passwort vergessen? Hier kannst du ein neues setzen",
@@ -405,7 +425,8 @@ pub fn already_registered_mail(locale: &str, name: &str, link: &str) -> Mail {
         Mail::new(
             "An account with this address already exists",
             &Parts {
-                greeting: format!("Hello {name},"),
+                hello: "Hello ",
+                name,
                 intro: vec![
                     "somebody tried to register a new account with this e-mail address, but one already exists.",
                     "Forgot your password? Set a new one here",
@@ -423,7 +444,8 @@ pub fn reset_mail(locale: &str, name: &str, link: &str) -> Mail {
         Mail::new(
             "Passwort zurücksetzen",
             &Parts {
-                greeting: format!("Hallo {name},"),
+                hello: "Hallo ",
+                name,
                 intro: vec!["über diesen Link setzt du ein neues Passwort"],
                 button: Some(("Passwort zurücksetzen", link)),
                 code: None,
@@ -436,7 +458,8 @@ pub fn reset_mail(locale: &str, name: &str, link: &str) -> Mail {
         Mail::new(
             "Reset your password",
             &Parts {
-                greeting: format!("Hello {name},"),
+                hello: "Hello ",
+                name,
                 intro: vec!["set a new password with this link"],
                 button: Some(("Reset password", link)),
                 code: None,
@@ -455,7 +478,8 @@ pub fn ticket_answered_mail(locale: &str, name: &str, subject: &str, link: &str)
         Mail::new(
             format!("Antwort auf dein Ticket: {subject}"),
             &Parts {
-                greeting: format!("Hallo {name},"),
+                hello: "Hallo ",
+                name,
                 intro: vec![&intro],
                 button: Some(("Ticket öffnen", link)),
                 code: None,
@@ -467,7 +491,8 @@ pub fn ticket_answered_mail(locale: &str, name: &str, subject: &str, link: &str)
         Mail::new(
             format!("Reply to your ticket: {subject}"),
             &Parts {
-                greeting: format!("Hello {name},"),
+                hello: "Hello ",
+                name,
                 intro: vec![&intro],
                 button: Some(("Open ticket", link)),
                 code: None,
@@ -483,7 +508,8 @@ pub fn account_deleted_mail(locale: &str, name: &str) -> Mail {
         Mail::new(
             "Dein Konto wurde gelöscht",
             &Parts {
-                greeting: format!("Hallo {name},"),
+                hello: "Hallo ",
+                name,
                 intro: vec![
                     "dein Web-Konto wurde gelöscht: Anmeldung, E-Mail-Adresse, Verknüpfungen, Tickets und wartende Inbox-Einträge sind entfernt. Buchungen, Sicherheitsprotokoll und Vote-Verlauf bleiben ohne Bezug zu dir erhalten.",
                     "Deine Spielkonten im Spiel selbst sind davon nicht betroffen.",
@@ -497,7 +523,8 @@ pub fn account_deleted_mail(locale: &str, name: &str) -> Mail {
         Mail::new(
             "Your account was deleted",
             &Parts {
-                greeting: format!("Hello {name},"),
+                hello: "Hello ",
+                name,
                 intro: vec![
                     "your web account was deleted: sign-in, e-mail address, links, tickets and waiting inbox entries are gone. Bookings, the security log and the vote history stay without a link to you.",
                     "Your game accounts in the game itself are not affected.",
@@ -549,7 +576,11 @@ mod tests {
         assert!(html.contains(r#"href="https://cp.test/magic#tok""#));
         assert!(html.contains(">Sign in</a>"), "button, not a bare URL");
         assert!(html.contains("bgcolor=\"#FF7A00\""));
-        assert!(html.contains("123 456"));
+        assert!(
+            html.contains("123&nbsp;456"),
+            "code in a box, groups kept together"
+        );
+        assert!(html.contains("<strong>Ann</strong>"), "the name is bold");
         assert!(html.contains(r#"src="https://cp.test/media/site/logo-1.png""#));
         assert!(html.contains(r#"href="https://board.test""#));
         assert!(

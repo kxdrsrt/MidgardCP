@@ -6,6 +6,7 @@
 public_url = "https://cp.example.org"        # exactly what players type; cookies are __Host- and Secure on https
 # bind and data_dir are set by the image (0.0.0.0:8080, /data)
 # asset_upload_mb = 2048                     # largest client asset ZIP staff may upload
+# preview_image_url = "https://cp.example.org/media/site/hero-1.jpg"   # picture of shared links (1200x630); default: banner, then logo
 
 [database]
 url = "postgres://midgard@postgres:5432/midgard_cp"

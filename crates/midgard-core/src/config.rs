@@ -896,6 +896,10 @@ pub struct ServerConfig {
     /// Largest client asset ZIP staff may upload (MiB).
     #[serde(default = "default_asset_upload_mb")]
     pub asset_upload_mb: u64,
+    /// Absolute https URL of the picture shown when a link to the site is shared (Discord, Telegram, social sites;
+    /// 1200×630 works best). Without it the banner (Staff → Website) is used, then the logo.
+    #[serde(default)]
+    pub preview_image_url: Option<String>,
 }
 
 fn default_asset_upload_mb() -> u64 {
@@ -913,6 +917,7 @@ impl Default for ServerConfig {
             public_url: None,
             data_dir: default_data_dir(),
             asset_upload_mb: default_asset_upload_mb(),
+            preview_image_url: None,
         }
     }
 }
@@ -1221,6 +1226,16 @@ impl Config {
             return Err(ConfigError::Invalid(format!(
                 "security.trusted_proxies: {bad:?} is not an address or network (e.g. 10.0.0.0/8)"
             )));
+        }
+        if self
+            .server
+            .preview_image_url
+            .as_deref()
+            .is_some_and(|u| !u.starts_with("https://") && !u.starts_with("http://"))
+        {
+            return Err(ConfigError::Invalid(
+                "server.preview_image_url must be an absolute http(s) URL".into(),
+            ));
         }
         self.mail.brand.check().map_err(ConfigError::Invalid)?;
         if let Some(s3) = self.asset_bucket() {

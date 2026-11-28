@@ -8,6 +8,7 @@
 //! - Without a built frontend (`cargo build` before `pnpm build`) the root shows a short hint.
 
 use axum::body::Body;
+use axum::extract::State;
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
 use rust_embed::{EmbeddedFile, RustEmbed};
@@ -21,7 +22,12 @@ const IMMUTABLE: &str = "public, max-age=31536000, immutable";
 const REVALIDATE: &str = "no-cache";
 
 /// Fallback handler for every route the API does not own.
-pub async fn serve(method: Method, uri: Uri, headers: HeaderMap) -> Response {
+pub async fn serve(
+    State(st): State<crate::app::AppState>,
+    method: Method,
+    uri: Uri,
+    headers: HeaderMap,
+) -> Response {
     if method != Method::GET && method != Method::HEAD {
         return StatusCode::METHOD_NOT_ALLOWED.into_response();
     }
@@ -37,7 +43,120 @@ pub async fn serve(method: Method, uri: Uri, headers: HeaderMap) -> Response {
         },
         None => return StatusCode::NOT_FOUND.into_response(),
     };
+    if name == "index.html"
+        && let Ok(html) = std::str::from_utf8(&file.data)
+    {
+        let meta = head_meta(&st, uri.path()).await;
+        return page(&with_head(html, &meta), &headers, method == Method::HEAD);
+    }
     respond(name, file, &headers, method == Method::HEAD)
+}
+
+/// The site's identity for the page head: link previews (Discord, Telegram, …) read these tags, not the app.
+struct Head {
+    title: String,
+    description: String,
+    url: String,
+    image: Option<String>,
+}
+
+async fn head_meta(st: &crate::app::AppState, path: &str) -> Head {
+    let site = crate::api::site::page_meta(st).await;
+    let base = st.api.public_url();
+    let abs = |u: &str| {
+        if u.starts_with("http://") || u.starts_with("https://") {
+            u.to_string()
+        } else {
+            format!("{base}{u}")
+        }
+    };
+    let title = if site.name.trim().is_empty() {
+        "MidgardCP".to_string()
+    } else {
+        site.name.trim().to_string()
+    };
+    let description = if site.tagline.trim().is_empty() {
+        format!("{title}: server status, rankings, news, downloads and your account.")
+    } else {
+        site.tagline.trim().to_string()
+    };
+    let image = st
+        .api
+        .config
+        .server
+        .preview_image_url
+        .clone()
+        .or_else(|| site.hero_url.as_deref().map(abs))
+        .or_else(|| site.logo_url.as_deref().map(abs));
+    Head {
+        title,
+        description,
+        url: format!("{base}{path}"),
+        image,
+    }
+}
+
+fn esc(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+/// Replaces the static `<title>` by the title and the Open Graph / Twitter tags.
+fn with_head(html: &str, h: &Head) -> String {
+    let title = esc(&h.title);
+    let desc = esc(&h.description);
+    let url = esc(&h.url);
+    let mut tags = format!(
+        "<title>{title}</title>\n    <meta name=\"description\" content=\"{desc}\" />\n    \
+         <meta property=\"og:type\" content=\"website\" />\n    \
+         <meta property=\"og:site_name\" content=\"{title}\" />\n    \
+         <meta property=\"og:title\" content=\"{title}\" />\n    \
+         <meta property=\"og:description\" content=\"{desc}\" />\n    \
+         <meta property=\"og:url\" content=\"{url}\" />"
+    );
+    match h.image.as_deref() {
+        Some(img) => tags.push_str(&format!(
+            "\n    <meta property=\"og:image\" content=\"{img}\" />\n    \
+             <meta name=\"twitter:card\" content=\"summary_large_image\" />\n    \
+             <meta name=\"twitter:image\" content=\"{img}\" />",
+            img = esc(img)
+        )),
+        None => tags.push_str("\n    <meta name=\"twitter:card\" content=\"summary\" />"),
+    }
+    html.replacen("<title>MidgardCP</title>", &tags, 1)
+}
+
+/// A page built per request: revalidated with an ETag of its content, sent uncompressed (it is small).
+fn page(html: &str, req: &HeaderMap, head: bool) -> Response {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in html.bytes() {
+        hash = (hash ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
+    }
+    let etag = format!("\"{hash:016x}\"");
+    let res = Response::builder()
+        .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
+        .header(header::CACHE_CONTROL, REVALIDATE)
+        .header(header::ETAG, &etag);
+    let fresh = req
+        .get(header::IF_NONE_MATCH)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.split(',').any(|t| t.trim() == etag));
+    if fresh {
+        return res
+            .status(StatusCode::NOT_MODIFIED)
+            .body(Body::empty())
+            .expect("valid response");
+    }
+    let body = if head {
+        Body::empty()
+    } else {
+        Body::from(html.to_owned())
+    };
+    res.header(header::CONTENT_LENGTH, html.len())
+        .body(body)
+        .expect("valid response")
 }
 
 /// A client-side route: no file extension in the last segment.
@@ -160,6 +279,25 @@ mod tests {
         assert!(!is_page("assets/index-abc.js"));
         assert!(!is_page("assets/chunk"));
         assert!(!is_page("robots.txt"));
+    }
+
+    #[test]
+    fn head_gets_title_and_link_preview_tags() {
+        let h = Head {
+            title: "Burning \"RO\"".into(),
+            description: "One <web> account".into(),
+            url: "https://cp.test/online".into(),
+            image: Some("https://cp.test/media/site/og.jpg".into()),
+        };
+        let out = with_head("<head><title>MidgardCP</title></head>", &h);
+        assert!(out.contains("<title>Burning &quot;RO&quot;</title>"));
+        assert!(out.contains(r#"property="og:image" content="https://cp.test/media/site/og.jpg""#));
+        assert!(out.contains(r#"content="One &lt;web&gt; account""#));
+        assert!(out.contains("summary_large_image"));
+        assert!(!out.contains("<title>MidgardCP"));
+        let none = with_head("<title>MidgardCP</title>", &Head { image: None, ..h });
+        assert!(none.contains(r#"content="summary""#));
+        assert!(!none.contains("og:image"));
     }
 
     #[test]
