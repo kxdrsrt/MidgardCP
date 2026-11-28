@@ -58,6 +58,7 @@ struct Head {
     description: String,
     url: String,
     image: Option<String>,
+    theme_version: String,
 }
 
 async fn head_meta(st: &crate::app::AppState, path: &str) -> Head {
@@ -93,6 +94,7 @@ async fn head_meta(st: &crate::app::AppState, path: &str) -> Head {
         description,
         url: format!("{base}{path}"),
         image,
+        theme_version: crate::api::theme::version(st).await,
     }
 }
 
@@ -126,6 +128,11 @@ fn with_head(html: &str, h: &Head) -> String {
         None => tags.push_str("\n    <meta name=\"twitter:card\" content=\"summary\" />"),
     }
     html.replacen("<title>MidgardCP</title>", &tags, 1)
+        .replacen(
+            "href=\"/theme.css\"",
+            &format!("href=\"/theme.css?v={}\"", esc(&h.theme_version)),
+            1,
+        )
 }
 
 /// A page built per request: revalidated with an ETag of its content, sent uncompressed (it is small).
@@ -288,8 +295,13 @@ mod tests {
             description: "One <web> account".into(),
             url: "https://cp.test/online".into(),
             image: Some("https://cp.test/media/site/og.jpg".into()),
+            theme_version: "abc123".into(),
         };
-        let out = with_head("<head><title>MidgardCP</title></head>", &h);
+        let out = with_head(
+            "<head><title>MidgardCP</title><link rel=\"stylesheet\" href=\"/theme.css\" /></head>",
+            &h,
+        );
+        assert!(out.contains("href=\"/theme.css?v=abc123\""));
         assert!(out.contains("<title>Burning &quot;RO&quot;</title>"));
         assert!(out.contains(r#"property="og:image" content="https://cp.test/media/site/og.jpg""#));
         assert!(out.contains(r#"content="One &lt;web&gt; account""#));

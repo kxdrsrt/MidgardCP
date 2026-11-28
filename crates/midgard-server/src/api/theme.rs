@@ -345,16 +345,29 @@ pub fn site_file_ok(file: &str) -> bool {
             .is_some_and(digits)
 }
 
+/// FNV-1a of the stylesheet: its ETag, and the `?v=` of the link in the page (a CDN that overrides `Cache-Control`
+/// would otherwise keep serving a changed theme to returning visitors).
+fn css_hash(body: &str) -> u64 {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in body.bytes() {
+        hash = (hash ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
+    }
+    hash
+}
+
+/// Version string of the active theme for the `<link>` in the page.
+pub async fn version(st: &AppState) -> String {
+    let doc = stored(st).await.unwrap_or_default();
+    let presets = presets(&st.api.config.server.data_dir);
+    format!("{:016x}", css_hash(&css(&presets, &doc)))
+}
+
 /// `/theme.css`: the active theme. Revalidated on every load (ETag), so a change shows on the next page view.
 pub async fn stylesheet(State(st): State<AppState>, headers: HeaderMap) -> Response {
     let doc = stored(&st).await.unwrap_or_default();
     let presets = presets(&st.api.config.server.data_dir);
     let body = css(&presets, &doc);
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for b in body.bytes() {
-        hash = (hash ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
-    }
-    let etag = format!("\"{hash:016x}\"");
+    let etag = format!("\"{:016x}\"", css_hash(&body));
     let fresh = headers
         .get(header::IF_NONE_MATCH)
         .and_then(|v| v.to_str().ok())
