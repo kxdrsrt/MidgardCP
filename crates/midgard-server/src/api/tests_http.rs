@@ -2655,6 +2655,22 @@ async fn landing_page_settings_rates_and_banner() {
         get("/media/site/..%2F..%2Fsecret").await.unwrap().status(),
         StatusCode::NOT_FOUND
     );
+    // An animated banner put into the folder by hand is served as WebP; other names stay unknown.
+    let site_dir = dir.path().join("assets").join("site");
+    std::fs::write(site_dir.join("hero-9.webp"), b"RIFF0000WEBP").unwrap();
+    let res = get("/media/site/hero-9.webp").await.unwrap();
+    assert_eq!(
+        (
+            res.status(),
+            res.headers()[header::CONTENT_TYPE].to_str().unwrap()
+        ),
+        (StatusCode::OK, "image/webp")
+    );
+    assert_eq!(
+        get("/media/site/hero-x.webp").await.unwrap().status(),
+        StatusCode::NOT_FOUND
+    );
+    std::fs::remove_file(site_dir.join("hero-9.webp")).unwrap();
     assert_eq!(guest.get("/site").await.1["hero_url"], url.as_str());
 
     // A new upload replaces the old file.

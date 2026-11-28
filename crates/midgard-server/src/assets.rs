@@ -196,15 +196,21 @@ pub async fn serve(
     res
 }
 
-/// `/media/site/hero-<digits>.jpg` (the landing page banner), `logo-<digits>.png` and `font-<digits>.woff2` (theme).
-/// The name changes with every upload, so it is cached for a year.
+/// `/media/site/hero-<digits>.jpg` (the landing page banner; `.webp` for an animated one an operator put into the
+/// folder by hand), `logo-<digits>.png` and `font-<digits>.woff2` (theme). The name changes with every upload, so it
+/// is cached for a year.
 async fn site_file(st: &AppState, file: &str) -> Response {
-    let hero = file
-        .strip_prefix("hero-")
-        .and_then(|f| f.strip_suffix(".jpg"))
-        .is_some_and(|n| !n.is_empty() && n.len() <= 20 && n.bytes().all(|b| b.is_ascii_digit()));
-    let content_type = if hero {
+    let hero = |ext: &str| {
+        file.strip_prefix("hero-")
+            .and_then(|f| f.strip_suffix(ext))
+            .is_some_and(|n| {
+                !n.is_empty() && n.len() <= 20 && n.bytes().all(|b| b.is_ascii_digit())
+            })
+    };
+    let content_type = if hero(".jpg") {
         "image/jpeg"
+    } else if hero(".webp") {
+        "image/webp"
     } else if crate::api::theme::site_file_ok(file) && file.ends_with(".png") {
         "image/png"
     } else if crate::api::theme::site_file_ok(file) {
