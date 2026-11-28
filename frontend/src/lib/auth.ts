@@ -31,3 +31,11 @@ export function oauthSearch(s: Record<string, unknown>): { oauth_error?: string;
     provider: typeof s.provider === 'string' ? s.provider : undefined,
   }
 }
+
+/**
+ * After signing in: a full page load of `/me`, so that the server can continue a waiting sign-in of another site
+ * (the forum's "Log in with …"); without one it serves the app as usual.
+ */
+export function continueAfterSignIn() {
+  window.location.assign('/me')
+}

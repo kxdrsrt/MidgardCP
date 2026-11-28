@@ -247,6 +247,45 @@ pub async fn authorize(
     (jar, r).into_response()
 }
 
+#[derive(Deserialize)]
+pub struct SignupQuery {
+    client: Option<String>,
+}
+
+/// `GET /sso/signup?client=<id>`: for the "Sign Up" button of a site. Opens the registration here; once the person
+/// is registered and signed in, `/me` leads back to the site's `start_url` (which starts its sign-in again).
+pub async fn signup(
+    State(st): State<AppState>,
+    Query(q): Query<SignupQuery>,
+    jar: CookieJar,
+) -> Response {
+    let Some(c) = q
+        .client
+        .as_deref()
+        .and_then(|id| client(&st, id))
+        .filter(|c| c.start_url.is_some())
+    else {
+        return page_error(StatusCode::BAD_REQUEST, "invalid_client");
+    };
+    let pending = seal(
+        &st,
+        "sso-pending",
+        &Pending {
+            query: format!("start={}", c.id),
+            exp: now() + PENDING_SECS,
+        },
+    );
+    let jar = jar.add(cookie(
+        &st,
+        PENDING_COOKIE,
+        pending,
+        "/",
+        PENDING_SECS,
+        false,
+    ));
+    no_store((jar, Redirect::to("/register")).into_response())
+}
+
 /// `GET /me`: after signing in, continue a waiting authorize request; otherwise the normal page of the web app.
 pub async fn me(
     State(st): State<AppState>,
@@ -269,6 +308,14 @@ pub async fn me(
             None => false,
         };
         if signed_in {
+            // A sign-up that started at the site itself (`/sso/signup`): send the person back to the site's own
+            // sign-in, which now finds the session; otherwise continue the authorize request.
+            if let Some(id) = p.query.strip_prefix("start=")
+                && let Some(url) = client(&st, id).and_then(|c| c.start_url.as_deref())
+            {
+                let jar = jar.add(removal(PENDING_COOKIE, "/"));
+                return no_store((jar, Redirect::to(url)).into_response());
+            }
             return no_store(Redirect::to(&format!("/sso/authorize?{}", p.query)).into_response());
         }
     }

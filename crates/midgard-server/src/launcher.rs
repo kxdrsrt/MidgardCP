@@ -354,7 +354,9 @@ pub async fn page(
             );
         }
     }
-    h.push_str("</footer></body></html>");
+    h.push_str(
+        "<a href=\"https://github.com/kxdrsrt\" target=\"_blank\" rel=\"noopener\">Made by Chuu</a></footer></body></html>",
+    );
 
     let mut res = (StatusCode::OK, h).into_response();
     let hd = res.headers_mut();

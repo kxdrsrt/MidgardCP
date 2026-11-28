@@ -535,6 +535,7 @@ fn code_hash(st: &AppState, account: uuid::Uuid, code: &str) -> Vec<u8> {
 
 #[derive(Deserialize, utoipa::ToSchema)]
 pub struct CodeRequest {
+    /// The e-mail address or the user name.
     email: String,
 }
 
@@ -611,11 +612,20 @@ pub async fn request_login_code(
         return Err(ApiError::not_found());
     }
     Limits::check(&st.api.limits.auth_ip, ip.key())?;
-    let Ok(email) = check_email(&b.email).map(|e| e.to_ascii_lowercase()) else {
-        return Ok(StatusCode::ACCEPTED);
+    // The e-mail address or the user name; the answer is the same for both, known or not.
+    let ident = b.email.trim();
+    let account = if ident.contains('@') {
+        match check_email(ident).map(|e| e.to_ascii_lowercase()) {
+            Ok(email) => accounts::by_email(&st.pg, &email).await?,
+            Err(_) => None,
+        }
+    } else if !ident.is_empty() && ident.chars().count() <= 64 {
+        accounts::by_login(&st.pg, ident).await?
+    } else {
+        None
     };
-    if mail_allowed(&st, &email, &ip)
-        && let Some(a) = accounts::by_email(&st.pg, &email).await?
+    if let Some(a) = account
+        && mail_allowed(&st, &a.email, &ip)
         && a.status == "active"
         && a.email_verified
     {
@@ -794,6 +804,7 @@ pub async fn magic(
 
 #[derive(Deserialize, utoipa::ToSchema)]
 pub struct CodeLogin {
+    /// The e-mail address or the user name.
     email: String,
     code: String,
 }
@@ -814,20 +825,34 @@ pub async fn login_with_code(
         return Err(ApiError::not_found());
     }
     Limits::check(&st.api.limits.auth_ip, ip.key())?;
-    let Ok(email) = check_email(&b.email).map(|e| e.to_ascii_lowercase()) else {
+    // The e-mail address or the user name.
+    let ident = b.email.trim();
+    let email = if ident.contains('@') {
+        let Ok(e) = check_email(ident).map(|e| e.to_ascii_lowercase()) else {
+            return Err(ApiError::unauthorized("invalid_code"));
+        };
+        Some(e)
+    } else if ident.is_empty() || ident.chars().count() > 64 {
         return Err(ApiError::unauthorized("invalid_code"));
+    } else {
+        None
     };
-    let target = format!("code:{email}");
+    let target = format!("code:{}", ident.to_ascii_lowercase());
     fail_check(&st, &target, &ip)?;
-    let account = accounts::by_email(&st.pg, &email).await?;
+    let account = match &email {
+        Some(e) => accounts::by_email(&st.pg, e).await?,
+        None => accounts::by_login(&st.pg, ident).await?,
+    };
     let exists = account.is_some();
     let Some(account) = account.filter(|a| a.status == "active") else {
         // No account yet: maybe the code of a sign-up by e-mail.
-        if !exists && st.api.config.security.open_registration {
-            let hash = signup_code_hash(&st, &email, &b.code);
+        if !exists
+            && let Some(email) = &email
+            && st.api.config.security.open_registration
+        {
+            let hash = signup_code_hash(&st, email, &b.code);
             if let (midgard_store::login_code::CodeCheck::Ok, Some(s)) =
-                midgard_store::login_code::use_signup_code(&st.pg, &email, &hash, CODE_TRIES)
-                    .await?
+                midgard_store::login_code::use_signup_code(&st.pg, email, &hash, CODE_TRIES).await?
             {
                 return finish_signup(&st, jar, ip, s).await;
             }

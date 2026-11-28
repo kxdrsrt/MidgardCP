@@ -64,7 +64,13 @@ function Footer() {
             ))}
           </ul>
         )}
-        <span className="sm:ml-auto">Powered by MidgardCP · Ragnarok Online is a trademark of Gravity Co., Ltd.</span>
+        <span className="sm:ml-auto">
+          Powered by MidgardCP · Made by{' '}
+          <a href="https://github.com/kxdrsrt" rel="noopener noreferrer" className="underline-offset-4 hover:text-foreground hover:underline">
+            Chuu
+          </a>{' '}
+          · Ragnarok Online is a trademark of Gravity Co., Ltd.
+        </span>
       </div>
     </footer>
   )

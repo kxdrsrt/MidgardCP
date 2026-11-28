@@ -5,6 +5,7 @@
 # MidgardCP
 
 > A modern, free and open-source web control panel for **rAthena** Ragnarok Online servers – a replacement for FluxCP.
+> Made by [Chuu](https://github.com/kxdrsrt).
 
 **Version 0.1.0** · Rust (Axum, SQLx, Tokio) + React (Vite, TypeScript, Tailwind v4, shadcn/ui) · PostgreSQL 17 +
 your rAthena MariaDB/MySQL · one container · MIT or Apache-2.0 · Pre-Renewal and Renewal

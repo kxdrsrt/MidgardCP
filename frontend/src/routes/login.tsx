@@ -7,7 +7,7 @@ import { OAuthError, OrDivider, ProviderButtons } from '@/components/provider-bu
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { post } from '@/lib/api'
-import { oauthSearch, useAuthOptions } from '@/lib/auth'
+import { continueAfterSignIn, oauthSearch, useAuthOptions } from '@/lib/auth'
 import { cancelled, getPasskey, passkeysSupported } from '@/lib/passkey'
 import { type SessionView, useSession, useSetSession } from '@/lib/session'
 
@@ -47,7 +47,10 @@ function Login() {
           ? await post<SessionView>('/auth/login-code', { email, code: mailCode })
           : await post<SessionView>('/auth/login', { email, password })
       setSession(s)
-      if (s.authenticated) await navigate({ to: s.must_enroll_2fa ? '/me/security' : '/me' })
+      if (s.authenticated) {
+        if (s.must_enroll_2fa) await navigate({ to: '/me/security' })
+        else continueAfterSignIn()
+      }
     } catch (err) {
       setError(err)
     } finally {
@@ -69,7 +72,10 @@ function Login() {
       }
       const s = await post<SessionView>('/auth/passkey', { challenge_id: o.challenge_id, credential })
       setSession(s)
-      if (s.authenticated) await navigate({ to: s.must_enroll_2fa ? '/me/security' : '/me' })
+      if (s.authenticated) {
+        if (s.must_enroll_2fa) await navigate({ to: '/me/security' })
+        else continueAfterSignIn()
+      }
     } catch (err) {
       setError(err)
     } finally {
@@ -77,9 +83,10 @@ function Login() {
     }
   }
 
-  // "Sign in with magic link": with a valid address already typed in, the mail goes out right away.
+  // "Sign in with magic link": with an e-mail address or a user name already typed in, the mail goes out right away.
+  // The answer is the same for a wrong name (no probing); "Use another e-mail or user name" leads back to the input.
   async function startMagicLink() {
-    if (byMail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    if (byMail || !email.trim()) {
       switchMode(!byMail)
       return
     }
@@ -155,11 +162,11 @@ function Login() {
             <form onSubmit={submit} className="grid gap-4">
               <Field
                 id="email"
-                label={byMail ? t('auth.email') : t('auth.emailOrUsername')}
-                type={byMail ? 'email' : 'text'}
+                label={t('auth.emailOrUsername')}
+                type="text"
                 value={email}
                 onChange={setEmail}
-                autoComplete={byMail ? 'email' : 'username'}
+                autoComplete="username"
               />
               {!byMail && (
                 <Field id="password" label={t('auth.password')} type="password" value={password} onChange={setPassword} autoComplete="current-password" />

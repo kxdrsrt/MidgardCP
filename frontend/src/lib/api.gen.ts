@@ -3222,9 +3222,11 @@ export interface components {
         };
         CodeLogin: {
             code: string;
+            /** @description The e-mail address or the user name. */
             email: string;
         };
         CodeRequest: {
+            /** @description The e-mail address or the user name. */
             email: string;
         };
         CompleteBody: {

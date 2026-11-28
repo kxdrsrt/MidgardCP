@@ -28,7 +28,8 @@ fn encrypted(url: &str) -> bool {
 }
 
 impl Mailer {
-    pub fn from_config(cfg: &MailConfig) -> anyhow::Result<Self> {
+    /// `public_url` is where the icons shipped with MidgardCP (`/mail/<name>.png`) are reachable from the mail client.
+    pub fn from_config(cfg: &MailConfig, public_url: &str) -> anyhow::Result<Self> {
         let Some(url) = cfg.smtp_url.as_deref() else {
             return Ok(Self::Log);
         };
@@ -49,10 +50,19 @@ impl Mailer {
                 builder = builder.credentials(Credentials::new(user, pw));
             }
         }
+        let mut brand = cfg.brand.clone();
+        let base = public_url.trim_end_matches('/');
+        for l in &mut brand.links {
+            if let Some(i) = l.icon.as_mut()
+                && !i.starts_with("http")
+            {
+                *i = format!("{base}/mail/{i}.png");
+            }
+        }
         Ok(Self::Smtp {
             transport: Box::new(builder.build()),
             from: cfg.from.parse()?,
-            brand: Box::new(cfg.brand.clone()),
+            brand: Box::new(brand),
         })
     }
 
@@ -85,7 +95,7 @@ impl Mailer {
                             .to(to)
                             .subject(mail.subject.as_str())
                             .multipart(MultiPart::alternative_plain_html(
-                                mail.body.clone(),
+                                mail.text(brand),
                                 mail.html(brand),
                             ))
                             .map_err(anyhow::Error::from)
@@ -210,7 +220,7 @@ impl Mail {
                     label = esc(label),
                 )),
                 Section::Code(label, code) => inner.push_str(&format!(
-                    r#"<p style="margin:0 0 8px;font:400 14px/1.4 {FONT};color:#6B4A36;text-align:center">{label}</p><table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto 24px"><tr><td align="center" bgcolor="{bg}" style="background:{bg};border:2px solid {edge};border-radius:10px;padding:14px 26px"><span style="font:700 34px/1.1 Menlo,Consolas,'Courier New',monospace;letter-spacing:.16em;color:#FFC247;-webkit-user-select:all;user-select:all">{code}</span></td></tr></table>"#,
+                    r#"<p style="margin:0 0 8px;font:400 14px/1.4 {FONT};color:#6B4A36;text-align:center">{label}</p><table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto 24px"><tr><td align="center" bgcolor="{bg}" style="background:{bg};border:2px solid {edge};border-radius:10px;padding:14px 26px"><span style="font:900 36px/1.1 Menlo,Consolas,'Courier New',monospace;letter-spacing:.16em;color:#FFC247;-webkit-text-stroke:1px #FFC247;-webkit-user-select:all;user-select:all">{code}</span></td></tr></table>"#,
                     label = esc(label),
                     // groups stay together on one line
                     code = esc(code).replace(' ', "&nbsp;"),
@@ -219,22 +229,29 @@ impl Mail {
                 )),
             }
         }
-        let links = brand
+        let cells = brand
             .links
             .iter()
             .map(|l| {
+                let icon = l.icon.as_deref().map_or(String::new(), |i| {
+                    format!(
+                        r#"<img src="{}" width="16" height="16" alt="" style="vertical-align:middle;border:0;margin-right:6px">"#,
+                        esc(i)
+                    )
+                });
                 format!(
-                    r#"<a href="{}" style="color:#FFC247;text-decoration:underline">{}</a>"#,
+                    r#"<td style="padding:0 12px;white-space:nowrap"><a href="{}" style="color:#FFC247;text-decoration:none;font:600 13px {FONT}">{icon}<span style="vertical-align:middle">{}</span></a></td>"#,
                     esc(&l.url),
                     esc(&l.label)
                 )
             })
-            .collect::<Vec<_>>()
-            .join(" &nbsp;·&nbsp; ");
-        let footer_links = if links.is_empty() {
+            .collect::<String>();
+        let footer_links = if cells.is_empty() {
             String::new()
         } else {
-            format!(r#"<p style="margin:0 0 8px">{links}</p>"#)
+            format!(
+                r#"<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto 16px"><tr>{cells}</tr></table>"#
+            )
         };
         let header_bg = esc(&brand.header_color);
         format!(
@@ -245,13 +262,37 @@ impl Mail {
 <table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:560px;max-width:100%">
 <tr><td align="center" bgcolor="{header_bg}" style="background:{header_bg};padding:28px 24px;border-radius:12px 12px 0 0">{header}</td></tr>
 <tr><td bgcolor="#FFF3E6" style="background:#FFF3E6;padding:32px 32px 16px">{inner}</td></tr>
-<tr><td align="center" bgcolor="{header_bg}" style="background:{header_bg};padding:20px 24px;border-radius:0 0 12px 12px;font:400 12px/1.5 {FONT};color:#C9B4A3">{footer_links}<p style="margin:0">{name}</p></td></tr>
+<tr><td align="center" bgcolor="{header_bg}" style="background:{header_bg};padding:24px 24px 20px;border-radius:0 0 12px 12px;font:400 11px/1.6 {FONT};color:#A8927F">{footer_links}<div style="height:1px;line-height:1px;font-size:1px;background:#3A2218;margin:0 0 14px">&nbsp;</div><p style="margin:0 0 6px">{legal}</p><p style="margin:0">Powered by <a href="https://github.com/kxdrsrt/MidgardCP" style="color:#C9B4A3;text-decoration:underline">MidgardCP</a> &nbsp;·&nbsp; Made by <a href="{MADE_BY_URL}" style="color:#C9B4A3;text-decoration:underline">Chuu</a></p></td></tr>
 </table>
 </td></tr></table>
 </body></html>"##,
             title = esc(&self.subject),
+            legal = esc(&legal_line(&brand.name)),
         )
     }
+
+    /// The plain-text part with the footer (links, legal notice, credit).
+    pub fn text(&self, brand: &MailBrand) -> String {
+        let mut t = self.body.clone();
+        t.push_str("\n--\n");
+        for l in &brand.links {
+            t.push_str(&format!("{}: {}\n", l.label, l.url));
+        }
+        t.push_str(&format!(
+            "\n{}\nPowered by MidgardCP · Made by Chuu ({MADE_BY_URL})\n",
+            legal_line(&brand.name)
+        ));
+        t
+    }
+}
+
+/// Credit line in every mail, link and page footer (not configurable).
+const MADE_BY_URL: &str = "https://github.com/kxdrsrt";
+
+fn legal_line(name: &str) -> String {
+    format!(
+        "Ragnarok Online is a trademark of Gravity Co., Ltd. {name} is a fan-run private server and is not affiliated with or endorsed by Gravity."
+    )
 }
 
 fn esc(s: &str) -> String {
@@ -557,6 +598,7 @@ mod tests {
             links: vec![midgard_core::config::MailLink {
                 label: "Forum".into(),
                 url: "https://board.test".into(),
+                icon: Some("https://cp.test/mail/forum.png".into()),
             }],
             ..MailBrand::default()
         }
@@ -620,6 +662,31 @@ mod tests {
         assert!(html.contains("a=1&amp;b=2"));
         // the text part is raw text
         assert!(m.body.contains("a=1&b=2"));
+    }
+
+    #[test]
+    fn footer_has_links_with_icons_the_legal_notice_and_the_credit() {
+        let mut b = brand();
+        b.links.push(midgard_core::config::MailLink {
+            label: "Discord".into(),
+            url: "https://discord.gg/x".into(),
+            icon: Some("https://cp.test/mail/discord.png".into()),
+        });
+        let m = verify_mail("en", "Ann", "https://cp.test/v");
+        let html = m.html(&b);
+        assert!(html.contains(r#"src="https://cp.test/mail/discord.png""#));
+        assert!(html.contains(r#"href="https://discord.gg/x""#));
+        assert!(html.contains("trademark of Gravity Co., Ltd."));
+        assert!(
+            html.contains(r#"href="https://github.com/kxdrsrt""#) && html.contains(">Chuu</a>")
+        );
+        let text = m.text(&b);
+        assert!(text.contains("Discord: https://discord.gg/x"));
+        assert!(text.contains("Made by Chuu"));
+        assert!(
+            text.starts_with(&m.body),
+            "the text part keeps the complete mail body"
+        );
     }
 
     #[test]

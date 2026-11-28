@@ -13033,7 +13033,8 @@
             "type": "string"
           },
           "email": {
-            "type": "string"
+            "type": "string",
+            "description": "The e-mail address or the user name."
           }
         }
       },
@@ -13044,7 +13045,8 @@
         ],
         "properties": {
           "email": {
-            "type": "string"
+            "type": "string",
+            "description": "The e-mail address or the user name."
           }
         }
       },

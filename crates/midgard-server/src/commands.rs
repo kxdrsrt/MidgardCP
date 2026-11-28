@@ -20,7 +20,11 @@ pub fn load_config(file: Option<&Path>) -> Result<Config> {
 
 pub async fn serve(config: Config) -> Result<ExitCode> {
     let key = config.security.secret_key()?;
-    let mailer = crate::mail::Mailer::from_config(&config.mail).context("mail")?;
+    let mailer = crate::mail::Mailer::from_config(
+        &config.mail,
+        config.server.public_url.as_deref().unwrap_or_default(),
+    )
+    .context("mail")?;
     let pg = midgard_store::connect_lazy(&config.database).context("database")?;
     if config.database.migrate_on_start {
         midgard_store::migrate(&pg).await.context("migrations")?;

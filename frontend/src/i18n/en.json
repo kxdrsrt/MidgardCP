@@ -81,7 +81,7 @@
     "sendLink": "Send magic link",
     "checkInbox": "Check your inbox",
     "linkSent": "If {{email}} belongs to a confirmed account, a magic link is on its way. Open it – or enter the code from the mail here. Both work for 15 minutes.",
-    "otherAddress": "Use another address",
+    "otherAddress": "Use another e-mail or user name",
     "createWithCode": "Continue",
     "magicTitle": "Welcome",
     "magicLead": "Continue to {{site}} in this browser.",
@@ -98,7 +98,7 @@
     "gamePasswordHint": "6–23 characters: letters A–Z, digits and the symbols ! \" # $ % & ' ( ) * + , - . / : ; < = > ? @ [ \\ ] ^ _ ` { | } ~ (no spaces, no ä/ö/ü). Leave empty to use your password.",
     "masterExplain": "One master account: you sign in here and in the forum with your user name, and your game accounts are created as soon as your e-mail address is confirmed. If the name or password does not fit the game, give the game its own.",
     "completeLeadKnown": "{{provider}} confirmed {{email}}. Choose the user name and password of your master account: the same name will be your game account.",
-    "emailOrUsername": "E-mail or user name",
+    "emailOrUsername": "E-mail or User Name",
     "gameUsername": "Game account name",
     "gameUsernameHint": "What you type in the game client. 4–23 characters: only A–Z, a–z, 0–9 and _ (no spaces, no other symbols). Leave empty to use your user name.",
     "separateGame": "Use a different name or password for the game"

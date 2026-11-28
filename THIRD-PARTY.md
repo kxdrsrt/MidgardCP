@@ -21,6 +21,10 @@ The social network marks on the dashboard and in the footer (`frontend/src/compo
 Facebook, Instagram, TikTok, X, Twitch, GitHub) are the simple-icons paths (CC0-1.0); the names and logos are trademarks of
 their owners, used only to point to the matching link.
 
+The icons in the footer of the mails (`frontend/public/mail/*.png`) are rendered from the simple-icons paths for Discord and
+GitHub (CC0-1.0) and the Lucide icons `messages-square` and `layout-dashboard` (ISC); the names and logos are trademarks of
+their owners, used only to point to the matching link.
+
 Not part of MidgardCP, run beside it (optional): the zrenderer image (`zhade/zrenderer`, MIT, by zhad3) draws character
 pictures; nothing of it is copied into this repository.
 

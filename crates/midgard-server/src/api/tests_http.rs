@@ -11003,6 +11003,107 @@ fn query_param(url: &str, key: &str) -> String {
 }
 
 #[tokio::test]
+async fn forum_sign_up_goes_to_the_registration_and_back_to_the_forum() {
+    let secret = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(secret.path(), "forum-secret-for-tests\n").unwrap();
+    let sso = format!(
+        "[[sso.client]]\nid = \"forum\"\nredirect_uris = [\"https://board.test/auth/generic\"]\nstart_url = \"https://board.test/auth/generic\"\nsecret_file = \"{}\"\n[[sso.client]]\nid = \"other\"\nredirect_uris = [\"https://other.test/cb\"]\nsecret_file = \"{}\"\n",
+        secret.path().display(),
+        secret.path().display()
+    );
+    let Some(env) = Env::with_realm(&sso).await else {
+        return;
+    };
+    // Unknown client, or one without a start_url: an error page.
+    for bad in [
+        "/sso/signup",
+        "/sso/signup?client=nope",
+        "/sso/signup?client=other",
+    ] {
+        let (s, loc, _, _) = raw(&env, Method::GET, bad, "", &[], None).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST, "{bad}");
+        assert!(loc.is_empty());
+    }
+    // The registration opens, the way back waits in a cookie.
+    let (s, loc, cookies, _) =
+        raw(&env, Method::GET, "/sso/signup?client=forum", "", &[], None).await;
+    assert_eq!((s, loc.as_str()), (StatusCode::SEE_OTHER, "/register"));
+    let pending = cookies
+        .iter()
+        .find(|c| c.starts_with("midgard_sso="))
+        .expect("pending cookie")
+        .clone();
+    // Once signed in, /me leads back to the forum's own sign-in (not to /sso/authorize).
+    let anna = env
+        .signup("anna@cp.test", "Anna Beispiel", "anna password 1", true)
+        .await;
+    let with_pending = format!(
+        "{}={}; {pending}",
+        anna.cookie_name,
+        anna.cookie.clone().unwrap()
+    );
+    let (s, loc, cookies, _) = raw(&env, Method::GET, "/me", &with_pending, &[], None).await;
+    assert_eq!(s, StatusCode::SEE_OTHER);
+    assert_eq!(loc, "https://board.test/auth/generic");
+    assert!(
+        cookies.iter().any(|c| c == "midgard_sso="),
+        "cookie cleared"
+    );
+    env.drop().await;
+}
+
+#[tokio::test]
+async fn magic_link_by_user_name_or_address() {
+    let Some(env) = Env::with_toml("", "").await else {
+        return;
+    };
+    let _ = env
+        .signup("kai@cp.test", "Kai Sert", "kai password 12", true)
+        .await;
+    let mut c = env.client();
+    let username = username_for("Kai Sert");
+    for who in [
+        username.as_str(),
+        username.to_uppercase().as_str(),
+        "kai@cp.test",
+    ] {
+        let (s, _) = c
+            .post("/auth/login-code/request", json!({ "email": who }))
+            .await;
+        assert_eq!(s, StatusCode::ACCEPTED, "{who}");
+    }
+    assert_eq!(
+        env.mails
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|m| m.0 == "kai@cp.test" && m.1 == "Sign in")
+            .count(),
+        3
+    );
+    // A name nobody has: the same answer, no mail.
+    let before = env.mails.lock().unwrap().len();
+    let (s, _) = c
+        .post(
+            "/auth/login-code/request",
+            json!({ "email": "nobody here" }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::ACCEPTED);
+    assert_eq!(env.mails.lock().unwrap().len(), before);
+    // The code from that mail signs in when the user name is given instead of the address.
+    let (_, code) = link_and_code(&env, "kai@cp.test");
+    let (s, b) = c
+        .post(
+            "/auth/login-code",
+            json!({ "email": username, "code": code }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{b}");
+    env.drop().await;
+}
+
+#[tokio::test]
 async fn sso_provider_signs_people_in_to_the_forum() {
     let secret = tempfile::NamedTempFile::new().unwrap();
     std::fs::write(secret.path(), "forum-secret-for-tests\n").unwrap();

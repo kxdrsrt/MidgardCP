@@ -738,7 +738,11 @@ pub async fn http_other() -> axum::response::Response {
 /// Connects like `serve` (no migrations, no HTTP, no background jobs) and answers on stdin/stdout until EOF.
 pub async fn run(config: Config, allow_write: bool) -> Result<ExitCode> {
     let key = config.security.secret_key()?;
-    let mailer = crate::mail::Mailer::from_config(&config.mail).context("mail")?;
+    let mailer = crate::mail::Mailer::from_config(
+        &config.mail,
+        config.server.public_url.as_deref().unwrap_or_default(),
+    )
+    .context("mail")?;
     let pg = midgard_store::connect_lazy(&config.database).context("database")?;
     let mut pools = Vec::new();
     for r in config.realms.iter().filter(|r| r.enabled) {

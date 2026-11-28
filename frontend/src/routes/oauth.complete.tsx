@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
+import { Link, createFileRoute } from '@tanstack/react-router'
 import { LogIn, MailCheck, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -9,7 +9,7 @@ import { ProviderIcon } from '@/components/provider-buttons'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { api, post } from '@/lib/api'
-import { providerName } from '@/lib/auth'
+import { continueAfterSignIn, providerName } from '@/lib/auth'
 import { type Schemas, type SessionView, useSetSession } from '@/lib/session'
 
 export const Route = createFileRoute('/oauth/complete')({ component: Complete })
@@ -21,7 +21,6 @@ export const Route = createFileRoute('/oauth/complete')({ component: Complete })
  */
 function Complete() {
   const { t, i18n } = useTranslation()
-  const navigate = useNavigate()
   const setSession = useSetSession()
   const pending = useQuery({
     queryKey: ['oauth-pending'],
@@ -65,7 +64,7 @@ function Complete() {
       } else {
         const s = await post<SessionView>('/auth/oauth/complete', body)
         setSession(s)
-        await navigate({ to: '/me', replace: true })
+        continueAfterSignIn()
       }
     })
   }
@@ -75,7 +74,7 @@ function Complete() {
     void run(async () => {
       const s = await post<SessionView>('/auth/login-code', { email, code })
       setSession(s)
-      if (s.authenticated) await navigate({ to: '/me', replace: true })
+      if (s.authenticated) continueAfterSignIn()
     })
   }
 

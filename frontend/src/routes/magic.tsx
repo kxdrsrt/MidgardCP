@@ -6,6 +6,7 @@ import { FormError, Page } from '@/components/form'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { post } from '@/lib/api'
+import { continueAfterSignIn } from '@/lib/auth'
 import { type SessionView, useSetSession } from '@/lib/session'
 import { useSiteName } from '@/lib/site'
 
@@ -31,7 +32,8 @@ function Magic() {
       const s = await post<SessionView>('/auth/magic', { token })
       setSession(s)
       // Replace: the used link should not stay in the history.
-      await navigate({ to: s.mfa_required ? '/login' : s.must_enroll_2fa ? '/me/security' : '/me', replace: true })
+      if (s.mfa_required || s.must_enroll_2fa) await navigate({ to: s.mfa_required ? '/login' : '/me/security', replace: true })
+      else continueAfterSignIn()
     } catch (err) {
       setError(err)
     } finally {

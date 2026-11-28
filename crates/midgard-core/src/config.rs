@@ -256,6 +256,10 @@ pub struct SsoClient {
     pub name: Option<String>,
     /// Exact `redirect_uri` values the site may use (https, or http on localhost for tests).
     pub redirect_uris: Vec<String>,
+    /// Where `/sso/signup?client=<id>` leads after the person has registered and signed in: the page of the site that
+    /// starts its sign-in again (for Flarum `https://board.example.org/auth/generic`). Without it that route is off.
+    #[serde(default)]
+    pub start_url: Option<String>,
     pub secret_env: Option<String>,
     pub secret_file: Option<PathBuf>,
 }
@@ -798,6 +802,10 @@ pub struct MailBrand {
 pub struct MailLink {
     pub label: String,
     pub url: String,
+    /// Small icon before the label: `discord`, `github`, `forum`, `panel` (shipped with MidgardCP) or an absolute
+    /// image URL (PNG, about 48 px).
+    #[serde(default)]
+    pub icon: Option<String>,
 }
 
 fn default_brand_name() -> String {
@@ -834,6 +842,9 @@ impl Default for MailBrand {
     }
 }
 
+/// Icons shipped under `/mail/<name>.png`.
+pub const MAIL_ICONS: [&str; 4] = ["discord", "github", "forum", "panel"];
+
 impl MailBrand {
     /// Colours must be `#rrggbb` and URLs absolute http(s): the values go into the HTML of every mail.
     pub fn check(&self) -> Result<(), String> {
@@ -855,6 +866,16 @@ impl MailBrand {
         }
         if self.logo_url.as_deref().is_some_and(|u| !web(u)) {
             return Err("mail.brand.logo_url must be an absolute http(s) URL".into());
+        }
+        if let Some(l) = self.links.iter().find(|l| {
+            l.icon
+                .as_deref()
+                .is_some_and(|i| !web(i) && !MAIL_ICONS.contains(&i))
+        }) {
+            return Err(format!(
+                "mail.brand.links: icon of {} must be one of {MAIL_ICONS:?} or an absolute http(s) URL",
+                l.label
+            ));
         }
         if let Some(l) = self.links.iter().find(|l| !web(&l.url)) {
             return Err(format!(
@@ -1301,6 +1322,12 @@ impl Config {
                         || u.starts_with("http://localhost")
                         || u.starts_with("http://127.0.0.1"))
             };
+            if c.start_url.as_deref().is_some_and(|u| !uri_ok(u)) {
+                return Err(ConfigError::Invalid(format!(
+                    "sso.client {}: start_url must be an https URL (http only for localhost) without fragment",
+                    c.id
+                )));
+            }
             if c.redirect_uris.is_empty() || !c.redirect_uris.iter().all(|u| uri_ok(u)) {
                 return Err(ConfigError::Invalid(format!(
                     "sso.client {}: redirect_uris must be https URLs (http only for localhost) without fragment",
@@ -1414,6 +1441,9 @@ mod tests {
         ] {
             assert!(parse(bad).is_err(), "{bad}");
         }
+        let start = "[[sso.client]]\nid = \"forum\"\nsecret_env = \"S\"\nredirect_uris = [\"https://b.example/x\"]\nstart_url = ";
+        assert!(parse(&format!("{start}\"https://b.example/auth/generic\"\n")).is_ok());
+        assert!(parse(&format!("{start}\"javascript:alert(1)\"\n")).is_err());
         let twice = format!("{ok}{ok}");
         assert!(parse(&twice).is_err());
     }
