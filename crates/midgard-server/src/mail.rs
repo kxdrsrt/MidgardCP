@@ -262,11 +262,12 @@ impl Mail {
 <table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:560px;max-width:100%">
 <tr><td align="center" bgcolor="{header_bg}" style="background:{header_bg};padding:28px 24px;border-radius:12px 12px 0 0">{header}</td></tr>
 <tr><td bgcolor="#FFF3E6" style="background:#FFF3E6;padding:32px 32px 16px">{inner}</td></tr>
-<tr><td align="center" bgcolor="{header_bg}" style="background:{header_bg};padding:24px 24px 20px;border-radius:0 0 12px 12px;font:400 11px/1.6 {FONT};color:#A8927F">{footer_links}<div style="height:1px;line-height:1px;font-size:1px;background:#3A2218;margin:0 0 14px">&nbsp;</div><p style="margin:0 0 6px">{legal}</p><p style="margin:0">Powered by <a href="https://github.com/kxdrsrt/MidgardCP" style="color:#C9B4A3;text-decoration:underline">MidgardCP</a> &nbsp;·&nbsp; Made by <a href="{MADE_BY_URL}" style="color:#C9B4A3;text-decoration:underline">Chuu</a></p></td></tr>
+<tr><td align="center" bgcolor="{header_bg}" style="background:{header_bg};padding:24px 24px 20px;border-radius:0 0 12px 12px;font:400 11px/1.6 {FONT};color:#A8927F">{footer_links}<div style="height:1px;line-height:1px;font-size:1px;background:#3A2218;margin:0 0 14px">&nbsp;</div><p style="margin:0 0 6px">{legal}</p><p style="margin:0">Powered by <a href="https://github.com/kxdrsrt/MidgardCP" style="color:#C9B4A3;text-decoration:underline">MidgardCP</a> &nbsp;·&nbsp; Made by <a href="{MADE_BY_URL}" style="color:{accent};font-weight:700;text-decoration:none">Chuu</a></p></td></tr>
 </table>
 </td></tr></table>
 </body></html>"##,
             title = esc(&self.subject),
+            accent = esc(&brand.accent_color),
             legal = esc(&legal_line(&brand.name)),
         )
     }
@@ -678,7 +679,9 @@ mod tests {
         assert!(html.contains(r#"href="https://discord.gg/x""#));
         assert!(html.contains("trademark of Gravity Co., Ltd."));
         assert!(
-            html.contains(r#"href="https://github.com/kxdrsrt""#) && html.contains(">Chuu</a>")
+            html.contains(r#"href="https://github.com/kxdrsrt""#)
+                && html
+                    .contains(r##"color:#FF7A00;font-weight:700;text-decoration:none">Chuu</a>"##)
         );
         let text = m.text(&b);
         assert!(text.contains("Discord: https://discord.gg/x"));
