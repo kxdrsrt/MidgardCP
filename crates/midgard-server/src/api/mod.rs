@@ -265,6 +265,10 @@ pub struct ApiShared {
     /// Outgoing HTTP (zrenderer; later OAuth and payment providers).
     pub http: reqwest::Client,
     pub(crate) trusted: Vec<IpNet>,
+    /// `[assets.s3]`: which asset version the bucket holds.
+    pub mirror: Option<std::sync::Arc<crate::asset_mirror::Status>>,
+    /// Content security policy of the app (the bucket's origin may serve pictures).
+    pub csp: axum::http::HeaderValue,
 }
 
 impl ApiShared {
@@ -278,7 +282,14 @@ impl ApiShared {
             .filter_map(|s| IpNet::parse(s))
             .collect();
         let realms = realms.iter().map(|r| (r.id.clone(), r.clone())).collect();
+        let mirror = config
+            .asset_bucket()
+            .map(|s3| std::sync::Arc::new(crate::asset_mirror::Status::new(&s3.public_url)));
+        let csp =
+            crate::spa::content_security_policy(config.asset_bucket().map(|s3| s3.public_origin()));
         Self {
+            mirror,
+            csp,
             status: crate::status::Board::new(&config.realms),
             cache: crate::cache::Cache::default(),
             asset_job: std::sync::Mutex::default(),

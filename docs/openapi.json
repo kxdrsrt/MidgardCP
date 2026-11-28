@@ -15113,6 +15113,10 @@
             "description": "Map pictures under `/media/map/<map>.webp`.",
             "minimum": 0
           },
+          "media_base": {
+            "type": "string",
+            "description": "Where item, monster and map pictures load from: `/media`, or the asset bucket (`[assets.s3]`) once it holds\nthis version. Emblems and site files are always under `/media`."
+          },
           "mobs": {
             "type": "integer",
             "description": "Monster pictures under `/media/mob/<id>.webp`.",

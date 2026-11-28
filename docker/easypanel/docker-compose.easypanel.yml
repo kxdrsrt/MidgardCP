@@ -25,6 +25,7 @@ services:
       REALM2_RO_PASSWORD: ${REALM2_RO_PASSWORD:-}
       REALM2_RW_PASSWORD: ${REALM2_RW_PASSWORD:-}
       REALM2_GIT_TOKEN: ${REALM2_GIT_TOKEN:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
     configs:
       - source: midgard_toml
         target: /etc/midgardcp/midgard.toml
@@ -68,6 +69,17 @@ configs:
       smtp_url = "${SMTP_URL:?set SMTP_URL}"
       smtp_password_env = "SMTP_PASSWORD"
       from = "${MAIL_FROM:?set MAIL_FROM}"
+
+      # Optional: pictures from an S3-compatible bucket / Cloudflare R2 (docs/06 §2).
+      [assets.s3]
+      enabled = ${S3_ENABLED:-false}
+      endpoint = "${S3_ENDPOINT:-}"
+      region = "${S3_REGION:-auto}"
+      bucket = "${S3_BUCKET:-}"
+      prefix = "${S3_PREFIX:-}"
+      access_key_id = "${S3_ACCESS_KEY_ID:-}"
+      secret_access_key_env = "S3_SECRET_ACCESS_KEY"
+      public_url = "${S3_PUBLIC_URL:-}"
 
       [[realm]]
       id = "${REALM1_ID:-main}"

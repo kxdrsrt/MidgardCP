@@ -66,6 +66,7 @@ pub async fn serve(config: Config) -> Result<ExitCode> {
     let state = AppState { pg, realms, api };
     crate::status::spawn(state.clone());
     crate::api::asset_upload::spawn_client_watch(state.clone());
+    crate::asset_mirror::spawn(state.clone());
     crate::api::inbox::spawn_jobs(state.clone());
     crate::api::wallet::spawn_check(state.clone());
     crate::api::vote::spawn_jobs(state.clone());

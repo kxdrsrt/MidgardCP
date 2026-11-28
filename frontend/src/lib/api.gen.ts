@@ -3941,6 +3941,11 @@ export interface components {
             item_pictures: number;
             /** @description Map pictures under `/media/map/<map>.webp`. */
             maps?: number;
+            /**
+             * @description Where item, monster and map pictures load from: `/media`, or the asset bucket (`[assets.s3]`) once it holds
+             *     this version. Emblems and site files are always under `/media`.
+             */
+            media_base?: string;
             /** @description Monster pictures under `/media/mob/<id>.webp`. */
             mobs?: number;
             /**

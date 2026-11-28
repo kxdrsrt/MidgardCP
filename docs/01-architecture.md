@@ -111,7 +111,7 @@ Abhängigkeit, damit der Standard-Build sie nicht braucht.
 | Mail | `lettre` (SMTP), Vorlagen mit `minijinja` | – |
 | YAML | **`serde-saphyr` 2.2** [Entscheidung 2026-11-25] | aktiv gepflegt; `serde_yaml_ng` seit 2024 still. Budget auf 10 M Knoten angehoben (Standard 250 k reicht für `item_db_equip.yml` nicht), Dateien > 64 MiB abgelehnt; doppelte Schlüssel: **erster gewinnt** wie bei rapidyaml in rAthena |
 | Bilder | `image` (PNG/WebP lossless), `webp` nur falls verlustbehaftet nötig | Atlas: einfacher Shelf-Packer selbst |
-| Objektspeicher | `object_store` (lokal, S3, R2) | – |
+| Objektspeicher | Volume; optional Spiegel in S3/R2 mit eigenem SigV4-Client (`src/s3.rs`) | `object_store` (zweiter HTTP-Stack für zwei Anfragearten) |
 | Scheduler | eigener, `cron`-Parser + Postgres-Advisory-Lock | `tokio-cron-scheduler` |
 | OpenAPI | `utoipa` + `utoipa-axum` → `openapi.json` → TS-Client | – |
 | Krypto | `chacha20poly1305`, `ed25519-dalek` (Patcher-Signaturen), `blake2`/`sha2` | – |

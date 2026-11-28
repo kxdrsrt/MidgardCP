@@ -33,6 +33,10 @@ pub struct Manifest {
     /// uploading a single picture does not change it.
     #[serde(default)]
     pub imported_at: u64,
+    /// Where item, monster and map pictures load from: `/media`, or the asset bucket (`[assets.s3]`) once it holds
+    /// this version. Emblems and site files are always under `/media`.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub media_base: String,
 }
 
 const FILE: &str = "manifest.json";
@@ -123,7 +127,14 @@ pub async fn read_manifest(st: &AppState) -> Manifest {
 /// Which assets exist and their version (no assets: version 0, counts 0).
 #[utoipa::path(get, path = "/assets", tag = "public", responses((status = OK, body = Manifest, description = "Success")))]
 pub async fn manifest(State(st): State<AppState>) -> axum::Json<Manifest> {
-    axum::Json(read_manifest(&st).await)
+    let mut m = read_manifest(&st).await;
+    m.media_base = st
+        .api
+        .mirror
+        .as_ref()
+        .map_or("/media", |s| s.media_base(m.version))
+        .to_string();
+    axum::Json(m)
 }
 
 #[derive(Deserialize)]

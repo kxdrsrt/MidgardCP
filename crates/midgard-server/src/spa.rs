@@ -115,16 +115,20 @@ fn no_frontend() -> Response {
         .into_response()
 }
 
+/// The app's policy; `img_origin` is the asset bucket (`[assets.s3]`, checked as an origin when the config loads).
+pub fn content_security_policy(img_origin: Option<&str>) -> HeaderValue {
+    let extra = img_origin.map(|o| format!(" {o}")).unwrap_or_default();
+    HeaderValue::from_str(&format!(
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'{extra} data: blob:; \
+         connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+    ))
+    .unwrap_or_else(|_| content_security_policy(None))
+}
+
 /// Headers for every response (docs/04-security.md §5). `style-src 'unsafe-inline'`: Radix sets style attributes.
-pub fn security_headers() -> [(header::HeaderName, HeaderValue); 5] {
+pub fn security_headers(csp: HeaderValue) -> [(header::HeaderName, HeaderValue); 5] {
     [
-        (
-            header::CONTENT_SECURITY_POLICY,
-            HeaderValue::from_static(
-                "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; \
-                 connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'",
-            ),
-        ),
+        (header::CONTENT_SECURITY_POLICY, csp),
         (
             header::X_CONTENT_TYPE_OPTIONS,
             HeaderValue::from_static("nosniff"),

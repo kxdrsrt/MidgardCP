@@ -9,6 +9,9 @@ export function useAssets() {
   return useQuery({ queryKey: ['assets'], queryFn: () => api<Schemas['Manifest']>('/assets'), staleTime: Infinity })
 }
 
+/** `/media`, or the asset bucket once it holds this version (`[assets.s3]`). */
+const mediaBase = (data: Schemas['Manifest'] | undefined) => data?.media_base ?? '/media'
+
 /**
  * A 24×24 client icon. Pixel art only scales cleanly by whole numbers, hence `scale` instead of a free size.
  * Without an icon (none imported, or the client has none for this item) a quiet placeholder keeps the layout.
@@ -19,7 +22,7 @@ export function ItemIcon({ id, scale = 1, picture = false, className }: { id: nu
   const px = 24 * scale
   const box = cn('inline-block shrink-0 rounded-[calc(var(--radius)*0.5)]', className)
   const version = data?.version ?? 0
-  const src = `/media/${picture ? 'collection' : 'item'}/${id}.webp?v=${version}`
+  const src = `${mediaBase(data)}/${picture ? 'collection' : 'item'}/${id}.webp?v=${version}`
   if (version === 0 || failed === src) {
     return <span aria-hidden className={cn(box, 'bg-muted ring-1 ring-inset ring-border/60')} style={{ width: px, height: px }} />
   }
@@ -43,7 +46,7 @@ export function ItemPicture({ id, className }: { id: number; className?: string 
   const { data } = useAssets()
   const [failed, setFailed] = useState<string | null>(null)
   const version = data?.version ?? 0
-  const src = `/media/collection/${id}.webp?v=${version}`
+  const src = `${mediaBase(data)}/collection/${id}.webp?v=${version}`
   if (version === 0 || failed === src) {
     return (
       <span className={cn('inline-flex h-[100px] w-[75px] shrink-0 items-center justify-center', className)}>
@@ -73,7 +76,7 @@ export function MapPicture({ name, className }: { name: string; className?: stri
   if (!data?.maps || failed === name) return <span aria-hidden className={cn(box, 'block')} />
   return (
     <img
-      src={`/media/map/${name}.webp?v=${data.version}`}
+      src={`${mediaBase(data)}/map/${name}.webp?v=${data.version}`}
       alt=""
       loading="lazy"
       decoding="async"
@@ -93,7 +96,7 @@ export function MobPicture({ id, box = 40, className }: { id: number; box?: numb
   const { data } = useAssets()
   const [failed, setFailed] = useState<string | null>(null)
   const frame = cn('inline-flex shrink-0 items-center justify-center', className)
-  const src = `/media/mob/${id}.webp?v=${data?.version ?? 0}`
+  const src = `${mediaBase(data)}/mob/${id}.webp?v=${data?.version ?? 0}`
   if (!(data?.mobs || data?.custom) || failed === src) return <span aria-hidden className={frame} style={{ width: box, height: box }} />
   return (
     <span className={frame} style={{ width: box, height: box }}>

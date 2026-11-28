@@ -39,6 +39,8 @@ OpenThorPatcher are optional modules.
 - Web inbox for rewards with delivery by RODEX or a courier NPC. It is dupe-safe: a ledger and receipts make sure
   nothing arrives twice, even while the player is online.
 - Public profiles (opt-in), news, pages, downloads, German and English, dark and light, themeable.
+- Item icons, monster and map pictures come from your own client, never hotlinked. Optionally they are mirrored to
+  Cloudflare R2, AWS S3 or MinIO and served from there.
 
 **Optional modules** (all off by default; a non-P2W server shows none of the shop elements)
 - Daily attendance, vote for points, seasons with ranking rewards, support tickets with screenshots.

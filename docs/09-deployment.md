@@ -111,6 +111,17 @@ es als eigenen Nutzer (UID 5000, `zrenderer-init` übergibt ihm vorher die beide
 Capabilities und in einem internen Netz nur mit `midgardcp` (kein Internet, kein Zugriff auf Postgres). In Easypanel:
 Dienst aus demselben gepinnten Image mit denselben Mounts, ohne Domain und ohne veröffentlichten Port. Nach einem neuen Client die Ressourcen neu schreiben.
 
+**Bilder über Cloudflare R2 / S3 (optional, [06](06-assets-and-rendering.md) §2):** spart dem Server den Bild-Traffic.
+Für R2: im Cloudflare-Dashboard einen Bucket anlegen, unter *R2 → API-Tokens* einen Token mit „Object Read & Write“
+nur für diesen Bucket, und den Bucket öffentlich machen (eigene Domain, z. B. `assets.example.org`, oder die
+`r2.dev`-Adresse). In `midgard.toml` `[assets.s3]` mit `endpoint = "https://<Account-ID>.r2.cloudflarestorage.com"`,
+`region = "auto"`, Bucket, `prefix`, Key-ID und `public_url = "https://assets.example.org/<prefix>"` eintragen, das
+Secret als `S3_SECRET_ACCESS_KEY` setzen (Easypanel: `S3_ENABLED=true` und die `S3_*`-Variablen). AWS S3: ohne
+`endpoint`, Region des Buckets. Nach dem Start lädt MidgardCP alle Bilder hoch (Log `assets.s3: … uploaded`); erst
+wenn alle oben sind, zeigen die Seiten sie vom Bucket. Ein CDN davor muss den Query-String (`?v=`) im Cache-Schlüssel
+behalten (Cloudflare-Standard). Ausschalten: Block entfernen bzw. `S3_ENABLED=false` – die Seiten nehmen sofort wieder
+`/media`.
+
 **KI-Assistent (optional):** `docker exec -i midgardcp midgardcp mcp` startet den MCP-Server (stdio, nur lesend;
 `--allow-write` für Bann/Entbannen). Einrichtung und Tools: [07](07-ecosystem.md) §6.
 

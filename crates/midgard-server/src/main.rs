@@ -1,6 +1,7 @@
 mod api;
 mod app;
 mod asset_import;
+mod asset_mirror;
 mod assets;
 mod btcpay;
 mod cache;
@@ -17,6 +18,7 @@ mod oauth;
 mod paypal;
 mod preview;
 mod realm_data;
+mod s3;
 mod spa;
 mod status;
 mod stripe;

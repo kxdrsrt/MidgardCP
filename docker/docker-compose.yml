@@ -25,6 +25,8 @@ services:
       REALM_MAIN_RW_PASSWORD: ${REALM_MAIN_RW_PASSWORD:-}
       # Character pictures ([preview] in midgard.toml, profile "preview" below).
       ZRENDERER_TOKEN: ${ZRENDERER_TOKEN:-}
+      # Asset bucket ([assets.s3] in midgard.toml), optional.
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
     configs:
       - source: midgard_toml
         target: /etc/midgardcp/midgard.toml

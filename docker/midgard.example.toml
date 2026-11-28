@@ -110,6 +110,18 @@ status = { login = "203.0.113.5:6900", char = "203.0.113.5:6121", map = "203.0.1
 # encoding = "euc-kr"                        # names and descriptions that are not UTF-8 (bRO/iRO: windows-1252)
 # auto_import = true                         # import again when DATA.INI, a GRF or itemInfo changes (every 10 min)
 
+# Optional: mirror the pictures to an S3-compatible bucket and let browsers load them from there (saves traffic).
+# Cloudflare R2: create a bucket, an API token with "Object Read & Write" for it, and a public URL (custom domain or
+# r2.dev). The volume stays the source; the switch happens once the bucket holds everything.
+# [assets.s3]
+# endpoint = "https://<account-id>.r2.cloudflarestorage.com"   # leave out for AWS S3; MinIO: "http://minio:9000"
+# region = "auto"                            # R2: auto; AWS: the bucket's region; MinIO: us-east-1
+# bucket = "ro-assets"
+# prefix = "midgard"                         # folder in the bucket (optional)
+# access_key_id = "…"
+# secret_access_key_env = "S3_SECRET_ACCESS_KEY"
+# public_url = "https://assets.example.org/midgard"   # where browsers find the prefix; https when the site is https
+
 # Character pictures (paperdoll) from the optional zrenderer service in docker-compose.yml (profile "preview").
 # [preview]
 # zrenderer_url = "http://zrenderer:11011"

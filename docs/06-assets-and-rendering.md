@@ -8,10 +8,26 @@ anderen Seiten. MidgardCP liefert **keine** Gravity-Daten aus; der Betreiber imp
 
 ## 2. Speicher
 
-- `object_store`: `local:///data/assets` (Volume) oder `s3://bucket/prefix` (S3, Cloudflare R2, MinIO).
-- Schlüssel inhaltsadressiert: `items/icon/{nameid}.webp` als Alias → `blobs/{blake3}.webp`; Auslieferung mit
-  `Cache-Control: public, max-age=31536000, immutable` über Hash-URLs, Alias-URLs mit kurzer Cache-Zeit + ETag.
-- Optional öffentliche CDN-URL (R2 public bucket) → Frontend lädt direkt von dort.
+**Umgesetzt (Release 0.1.0):** Quelle ist immer das Volume (`<data_dir>/assets`, siehe §3); optional spiegelt
+MidgardCP die Bilder in einen S3-kompatiblen Bucket (AWS S3, Cloudflare R2, MinIO, SeaweedFS), und Browser laden
+Item-Icons, Item-Bilder, Monster und Minimaps von dort (`[assets.s3]`, `src/asset_mirror.rs`, `src/s3.rs`).
+
+- **Warum Spiegel statt Speicher im Bucket:** Import und Einzelupload brauchen ohnehin Dateien (atomarer Ordnertausch,
+  CLI-Import im Container); die Bilder sind klein (Referenz-Client ≈ 320 MB, 31 000 Dateien). Der Bucket spart dem
+  Server den Bild-Traffic und kann hinter einem CDN liegen.
+- **Ablauf:** alle 30 s ein Durchgang (ohne Änderung nur Hashes vergleichen); Schlüssel `<prefix>/<art>/<id>.webp`
+  wie unter `/media`, mit dem Bild, das Browser sehen (eigenes Bild vor importiertem). Nur geänderte Dateien werden
+  hochgeladen (BLAKE2s-Hash je Datei in `assets/.mirror.json`, überlebt Importe), verschwundene gelöscht; 16
+  gleichzeitig. Fehler: Rest bleibt erhalten, nächster Versuch mit wachsender Pause (bis 15 min).
+- **Umschalten:** `/api/v1/assets` nennt `media_base` – den Bucket erst, wenn er die **aktuelle** Asset-Version
+  vollständig hat; während eines Imports oder nach einem Fehler weiter `/media`. Nie ein fehlendes Bild.
+- **Objekte:** `Content-Type: image/webp`, `Cache-Control: public, max-age=31536000, immutable`. Jede URL trägt
+  `?v=<Version>`; ein CDN muss den Query-String im Cache-Schlüssel behalten (Cloudflare-Standard).
+- **Signatur:** eigener kleiner Client (PUT/DELETE, AWS SigV4, path-style bei eigenem Endpoint), Unit-Test gegen eine
+  mit botocore berechnete Signatur; keine zweite HTTP-Bibliothek.
+- Gildenembleme (aus der Realm-DB), Banner/Logo/Schrift und Charakterbilder bleiben auf dem Server.
+- **Gemessen** (lokal, SeaweedFS mit echter Signaturprüfung, Referenz-Client): 30 929 Bilder in ≈ 12 s gespiegelt,
+  danach lädt die Item-/Monster-/Kartenseite alle Bilder vom Bucket, ohne CSP-Fehler.
 
 ## 3. Import-Wege
 
@@ -100,7 +116,7 @@ Audit `admin.assets_import`.
   den Ordner nie. Löschen zeigt wieder das importierte Bild. Jede Änderung erhöht die Manifest-Version (immer größer
   als die letzte), `custom` zählt die eigenen Bilder, `imported_at` bleibt der Zeitpunkt des letzten Client-Imports.
   Die Seite zeigt zur ID den Namen aus dem gewählten Realm. Audit `admin.picture_uploaded` / `admin.picture_removed`.
-- Offen: S3, Atlas für lange Listen.
+- Offen: Atlas für lange Listen (erst messen). S3/R2: §2.
 
 Item-Texte: rAthena-YAML liefert `Name` (englisch); `itemInfo` liefert Anzeige-Name, Beschreibung (mit `^RRGGBB`-
 Farbcodes → in sichere Spans übersetzt), `slotCount`, `ClassNum` (Sprite-ID für Waffen/Headgears). Custom-Items ohne

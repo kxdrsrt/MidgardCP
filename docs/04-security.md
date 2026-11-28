@@ -189,7 +189,8 @@ SameSite „behoben“), GHSA-xvqv-25vf-88g4 (Stored XSS über Shop-Namen), Issu
   'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'`,
   dazu `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: SAMEORIGIN`,
   `Permissions-Policy`. Kein Inline-Script (das Theme-Skript vor dem ersten Rendern ist `/theme-init.js`).
-  `style-src 'unsafe-inline'` bleibt, weil Radix Style-Attribute setzt. Später: `<asset-cdn>` bei S3/R2.
+  `style-src 'unsafe-inline'` bleibt, weil Radix Style-Attribute setzt. Mit `[assets.s3]` kommt der Origin von
+  `public_url` zu `img-src` (beim Laden als reiner Origin geprüft; bei https-Seite nur https).
 - **Umgesetzt (Launcher-Seite, M8):** `/launcher` hat eine eigene, engere Policy: `default-src 'none'`, kein Script,
   Styles und Bilder nur von hier, `frame-ancestors 'self' tauri://localhost http://tauri.localhost
   https://tauri.localhost` plus `public.launcher_frame_ancestors` (nur einfache Origins übernommen, Unit-Test gegen

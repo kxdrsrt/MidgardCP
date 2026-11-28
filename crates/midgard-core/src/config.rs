@@ -396,6 +396,125 @@ pub struct AssetsConfig {
     /// Import again by itself when `DATA.INI`, an archive or an itemInfo file changes (checked every 10 minutes).
     #[serde(default)]
     pub auto_import: bool,
+    /// Mirror of the client pictures in an S3-compatible bucket; browsers then load them from there.
+    #[serde(default)]
+    pub s3: Option<S3Config>,
+}
+
+/// An S3-compatible bucket (AWS S3, Cloudflare R2, MinIO) that mirrors the client pictures (docs/06 §2). The volume
+/// stays the source: imports and uploads write there, MidgardCP copies the changes to the bucket.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct S3Config {
+    /// `false` keeps the block but turns the mirror off (handy where the file is fixed, as in Easypanel).
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    /// API endpoint without the bucket, e.g. `https://<account>.r2.cloudflarestorage.com` or `http://minio:9000`
+    /// (path-style requests). Unset or empty: AWS S3 (`https://<bucket>.s3.<region>.amazonaws.com`).
+    #[serde(default)]
+    pub endpoint: Option<String>,
+    /// `auto` for R2; the bucket's region for AWS; MinIO: `us-east-1`.
+    #[serde(default = "default_s3_region")]
+    pub region: String,
+    pub bucket: String,
+    /// Folder inside the bucket, e.g. `midgard` (empty: the bucket root).
+    #[serde(default)]
+    pub prefix: String,
+    pub access_key_id: String,
+    #[serde(default)]
+    pub secret_access_key_env: Option<String>,
+    #[serde(default)]
+    pub secret_access_key_file: Option<PathBuf>,
+    /// Where browsers find `prefix`, without a trailing slash: e.g. `https://pub-….r2.dev/midgard` or
+    /// `https://assets.example.org/midgard`.
+    pub public_url: String,
+}
+
+impl S3Config {
+    pub fn endpoint(&self) -> Option<&str> {
+        self.endpoint.as_deref().filter(|e| !e.is_empty())
+    }
+
+    pub fn secret_access_key(&self) -> Result<Option<String>, ConfigError> {
+        SecretSource {
+            password_env: self.secret_access_key_env.clone(),
+            password_file: self.secret_access_key_file.clone(),
+        }
+        .resolve()
+    }
+
+    /// `scheme://host[:port]` of `public_url` (for the content security policy).
+    pub fn public_origin(&self) -> &str {
+        let rest_at = self.public_url.find("://").map_or(0, |i| i + 3);
+        let end = self.public_url[rest_at..]
+            .find('/')
+            .map_or(self.public_url.len(), |i| rest_at + i);
+        &self.public_url[..end]
+    }
+
+    fn check(&self) -> Result<(), String> {
+        let path_ok = |p: &str| {
+            p.split('/').all(|seg| {
+                !seg.is_empty()
+                    && seg != "."
+                    && seg != ".."
+                    && seg
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+            })
+        };
+        if self.endpoint().is_some_and(|e| !origin_ok(e)) {
+            return Err(
+                "endpoint must be an origin like https://<account>.r2.cloudflarestorage.com".into(),
+            );
+        }
+        if !(3..=63).contains(&self.bucket.len())
+            || !self
+                .bucket
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'-'))
+        {
+            return Err(format!("bucket {:?} is not a bucket name", self.bucket));
+        }
+        if self.region.is_empty()
+            || !self
+                .region
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+        {
+            return Err(format!("region {:?} is not a region", self.region));
+        }
+        if !self.prefix.is_empty() && !path_ok(&self.prefix) {
+            return Err(format!(
+                "prefix {:?}: folder names without a leading or trailing slash",
+                self.prefix
+            ));
+        }
+        if self.access_key_id.is_empty()
+            || !self
+                .access_key_id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric())
+        {
+            return Err("access_key_id is missing or not a key id".into());
+        }
+        if self.secret_access_key_env.is_none() && self.secret_access_key_file.is_none() {
+            return Err("secret_access_key_env or secret_access_key_file is required".into());
+        }
+        let origin = self.public_origin();
+        let path = &self.public_url[origin.len()..];
+        if !origin_ok(origin) || !(path.is_empty() || path.strip_prefix('/').is_some_and(path_ok)) {
+            return Err(format!(
+                "public_url {:?} must look like https://assets.example.org/folder (no trailing slash, no query)",
+                self.public_url
+            ));
+        }
+        Ok(())
+    }
+}
+
+fn default_s3_region() -> String {
+    "us-east-1".into()
 }
 
 /// Public pages: server status, who is online, rankings.
@@ -898,6 +1017,11 @@ impl Config {
         Ok(cfg)
     }
 
+    /// The asset bucket, if one is configured and enabled.
+    pub fn asset_bucket(&self) -> Option<&S3Config> {
+        self.assets.s3.as_ref().filter(|s| s.enabled)
+    }
+
     pub fn validate(&self) -> Result<(), ConfigError> {
         let mut seen = HashSet::new();
         for r in &self.realms {
@@ -935,6 +1059,20 @@ impl Config {
             return Err(ConfigError::Invalid(format!(
                 "security.trusted_proxies: {bad:?} is not an address or network (e.g. 10.0.0.0/8)"
             )));
+        }
+        if let Some(s3) = self.asset_bucket() {
+            s3.check()
+                .map_err(|e| ConfigError::Invalid(format!("assets.s3: {e}")))?;
+            let https_site = self
+                .server
+                .public_url
+                .as_deref()
+                .is_some_and(|u| u.starts_with("https://"));
+            if https_site && !s3.public_url.starts_with("https://") {
+                return Err(ConfigError::Invalid(
+                    "assets.s3.public_url must be https:// like the site (browsers block http pictures there)".into(),
+                ));
+            }
         }
         if let Some(bad) = self.public.embed_origins.iter().find(|o| !origin_ok(o)) {
             return Err(ConfigError::Invalid(format!(
@@ -1072,6 +1210,83 @@ mod tests {
             );
         }
         assert!(parse("[security]\ntrusted_proxies = [\"10.0.0.0/8\", \"172.18.0.2\"]\n").is_ok());
+    }
+
+    #[test]
+    fn s3_mirror_settings_are_checked_at_start() {
+        let s3 = |extra: &str| {
+            parse(&format!(
+                "[assets.s3]\nendpoint = \"https://acc.r2.cloudflarestorage.com\"\nregion = \"auto\"\nbucket = \"ro-assets\"\n\
+                 prefix = \"midgard/cp\"\naccess_key_id = \"AK1\"\nsecret_access_key_env = \"S3_SECRET\"\n{extra}"
+            ))
+        };
+        let cfg = s3("public_url = \"https://assets.example.org/midgard/cp\"\n").unwrap();
+        let c = cfg.assets.s3.unwrap();
+        assert_eq!(c.public_origin(), "https://assets.example.org");
+        assert_eq!(
+            parse("[assets.s3]\nbucket = \"b-1\"\naccess_key_id = \"A\"\nsecret_access_key_file = \"/run/k\"\npublic_url = \"https://pub-1.r2.dev\"\n")
+                .unwrap()
+                .assets
+                .s3
+                .unwrap()
+                .public_origin(),
+            "https://pub-1.r2.dev"
+        );
+        for bad in [
+            "https://assets.example.org/",
+            "https://assets.example.org/x?y",
+            "https://assets.example.org/../x",
+            "assets.example.org",
+            "https://a.org; img-src *",
+        ] {
+            assert!(s3(&format!("public_url = {bad:?}\n")).is_err(), "{bad}");
+        }
+        for prefix in ["/x", "x/", "a//b", "a/../b"] {
+            assert!(
+                parse(&format!("[assets.s3]\nbucket = \"b-1\"\naccess_key_id = \"A\"\nsecret_access_key_env = \"K\"\npublic_url = \"https://c.org\"\nprefix = {prefix:?}\n")).is_err(),
+                "{prefix}"
+            );
+        }
+        let https_site =
+            "[server]\npublic_url = \"https://cp.example.org\"\n[mail]\nlog_only = true\n";
+        let tail =
+            "[assets.s3]\nbucket = \"b-1\"\naccess_key_id = \"A\"\nsecret_access_key_env = \"K\"\n";
+        assert!(
+            parse(&format!(
+                "{https_site}{tail}public_url = \"http://minio:9000/b-1\"\n"
+            ))
+            .is_err()
+        );
+        assert!(
+            parse(&format!(
+                "{https_site}{tail}public_url = \"https://cdn.example.org\"\n"
+            ))
+            .is_ok()
+        );
+        assert!(
+            parse(&format!(
+                "{tail}public_url = \"https://cdn.example.org\"\nbucket2 = 1\n"
+            ))
+            .is_err()
+        );
+        let off = parse("[assets.s3]\nenabled = false\nendpoint = \"\"\nbucket = \"\"\naccess_key_id = \"\"\nsecret_access_key_env = \"K\"\npublic_url = \"\"\n").unwrap();
+        assert!(
+            off.asset_bucket().is_none(),
+            "a switched-off block is not checked"
+        );
+        let aws = parse(&format!(
+            "{tail}public_url = \"https://cdn.example.org\"\nendpoint = \"\"\n"
+        ))
+        .unwrap();
+        assert_eq!(
+            aws.asset_bucket().unwrap().endpoint(),
+            None,
+            "empty endpoint: AWS"
+        );
+        assert!(
+            parse("[assets.s3]\nbucket = \"B\"\naccess_key_id = \"A\"\nsecret_access_key_env = \"K\"\npublic_url = \"https://c.org\"\n").is_err(),
+            "bucket names are lower case"
+        );
     }
 
     #[test]

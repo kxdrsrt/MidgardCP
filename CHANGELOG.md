@@ -31,6 +31,8 @@ First public release.
 - **Staff:** accounts, game accounts, bans, IP bans, roles and permissions, rAthena log viewer, item sending, news,
   pages, downloads, theme editor, client asset import (client folder or ZIP), FluxCP import (news, pages, credits),
   API keys with scopes, MCP server for AI assistants.
+- **Asset bucket** (optional): item, monster and map pictures mirrored to an S3-compatible bucket (Cloudflare R2, AWS
+  S3, MinIO); browsers switch to it once it holds the current version completely.
 - **Operations:** Dockerfile, Docker Compose and Easypanel files, multi-arch image on GHCR with SBOM, provenance and
   cosign signature, CI with the full test suite and a browser end-to-end test against a real rAthena login server.
 

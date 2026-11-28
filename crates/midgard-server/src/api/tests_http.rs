@@ -1490,6 +1490,212 @@ async fn staff_permissions_ranks_locks_and_bans() {
     env.drop().await;
 }
 
+/// What a fake S3 endpoint received: method, path, headers, body.
+type S3Seen = Arc<std::sync::Mutex<Vec<(String, String, axum::http::HeaderMap, Vec<u8>)>>>;
+
+/// A fake S3 endpoint that stores nothing; PUTs to a path containing `fail` (the shared string) answer 500.
+async fn fake_s3() -> (u16, S3Seen, Arc<std::sync::Mutex<String>>) {
+    let seen: S3Seen = Arc::default();
+    let fail: Arc<std::sync::Mutex<String>> = Arc::default();
+    let (s, f) = (seen.clone(), fail.clone());
+    let app = axum::Router::new().fallback(
+        move |method: Method,
+              uri: axum::http::Uri,
+              headers: axum::http::HeaderMap,
+              body: axum::body::Bytes| {
+            let (s, f) = (s.clone(), f.clone());
+            async move {
+                let path = uri.path().to_string();
+                let failing = {
+                    let f = f.lock().unwrap();
+                    !f.is_empty() && path.contains(f.as_str())
+                };
+                s.lock()
+                    .unwrap()
+                    .push((method.to_string(), path, headers, body.to_vec()));
+                if failing {
+                    StatusCode::INTERNAL_SERVER_ERROR
+                } else if method == Method::DELETE {
+                    StatusCode::NO_CONTENT
+                } else {
+                    StatusCode::OK
+                }
+            }
+        },
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    (port, seen, fail)
+}
+
+#[tokio::test]
+async fn pictures_are_mirrored_to_a_bucket_and_served_from_there_once_complete() {
+    use sha2::Digest;
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path().display().to_string().replace('\\', "/");
+    let key_file = dir.path().join("s3-secret");
+    std::fs::write(&key_file, "s3cr3t\n").unwrap();
+    let (port, seen, fail) = fake_s3().await;
+    let Some(env) = Env::with_toml(
+        &format!(
+            "data_dir = \"{data}\"\n[assets.s3]\nendpoint = \"http://127.0.0.1:{port}\"\nregion = \"auto\"\n\
+             bucket = \"ro-assets\"\nprefix = \"cp\"\naccess_key_id = \"AKTEST\"\nsecret_access_key_file = \"{}\"\n\
+             public_url = \"https://cdn.example.org/cp\"",
+            key_file.display().to_string().replace('\\', "/")
+        ),
+        "",
+    )
+    .await
+    else {
+        return;
+    };
+    let assets = dir.path().join("assets");
+    let put = |p: &str, body: &str| {
+        std::fs::create_dir_all(assets.join(p).parent().unwrap()).unwrap();
+        std::fs::write(assets.join(p), body).unwrap();
+    };
+    let version = |v: u64| {
+        std::fs::write(
+            assets.join("manifest.json"),
+            format!(r#"{{"version":{v},"item_icons":1,"item_pictures":1}}"#),
+        )
+        .unwrap();
+    };
+    put("item/501.webp", "imported icon");
+    put("custom/item/501.webp", "uploaded icon");
+    put("collection/501.webp", "picture");
+    put("mob/1002.webp", "poring");
+    put("map/prt_fild08.webp", "map");
+    put("site/hero-1.jpg", "stays here");
+    version(42);
+    let cfg = env.state.api.config.assets.s3.clone().unwrap();
+    let bucket = crate::s3::Bucket::new(
+        &cfg,
+        cfg.secret_access_key().unwrap().unwrap(),
+        reqwest::Client::new(),
+    );
+    let status = env.state.api.mirror.clone().unwrap();
+    let mut c = env.client();
+    let base = |b: Value| b["media_base"].as_str().unwrap().to_string();
+    assert_eq!(base(c.get("/assets").await.1), "/media");
+
+    // A failed upload: the rest is kept, but browsers stay on /media.
+    *fail.lock().unwrap() = "mob/".into();
+    let err = crate::asset_mirror::sync_once(&env.state, &bucket, &status)
+        .await
+        .unwrap_err();
+    assert!(err.contains("mob/1002.webp"), "{err}");
+    assert_eq!(base(c.get("/assets").await.1), "/media");
+    fail.lock().unwrap().clear();
+    let r = crate::asset_mirror::sync_once(&env.state, &bucket, &status)
+        .await
+        .unwrap();
+    assert_eq!(
+        (r.uploaded, r.deleted, r.failed),
+        (1, 0, 0),
+        "only the mob again"
+    );
+    assert_eq!(base(c.get("/assets").await.1), "https://cdn.example.org/cp");
+    {
+        let seen = seen.lock().unwrap();
+        let mut keys: Vec<&str> = seen.iter().map(|(_, p, ..)| p.as_str()).collect();
+        keys.sort_unstable();
+        keys.dedup();
+        assert_eq!(
+            keys,
+            [
+                "/ro-assets/cp/collection/501.webp",
+                "/ro-assets/cp/item/501.webp",
+                "/ro-assets/cp/map/prt_fild08.webp",
+                "/ro-assets/cp/mob/1002.webp"
+            ]
+        );
+        let (m, _, h, body) = seen
+            .iter()
+            .find(|(_, p, ..)| p == "/ro-assets/cp/item/501.webp")
+            .unwrap();
+        assert_eq!(
+            (m.as_str(), body.as_slice()),
+            ("PUT", &b"uploaded icon"[..]),
+            "the picture browsers see"
+        );
+        assert_eq!(h["content-type"], "image/webp");
+        assert_eq!(h["cache-control"], "public, max-age=31536000, immutable");
+        assert_eq!(
+            h["x-amz-content-sha256"],
+            hex::encode(sha2::Sha256::digest(body)).as_str()
+        );
+        assert!(
+            h["authorization"]
+                .to_str()
+                .unwrap()
+                .starts_with("AWS4-HMAC-SHA256 Credential=AKTEST/"),
+            "{:?}",
+            h["authorization"]
+        );
+    }
+    let res = env
+        .app
+        .clone()
+        .oneshot(Request::builder().uri("/").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert!(
+        res.headers()[header::CONTENT_SECURITY_POLICY]
+            .to_str()
+            .unwrap()
+            .contains("img-src 'self' https://cdn.example.org data: blob:")
+    );
+
+    // Nothing changed: nothing is sent.
+    let before = seen.lock().unwrap().len();
+    let r = crate::asset_mirror::sync_once(&env.state, &bucket, &status)
+        .await
+        .unwrap();
+    assert_eq!((r.uploaded, r.deleted), (0, 0));
+    assert_eq!(seen.lock().unwrap().len(), before);
+
+    // The upload is removed and a map is gone: the imported icon goes up, the map is deleted. Until then: /media.
+    std::fs::remove_file(assets.join("custom/item/501.webp")).unwrap();
+    std::fs::remove_file(assets.join("map/prt_fild08.webp")).unwrap();
+    version(43);
+    assert_eq!(base(c.get("/assets").await.1), "/media");
+    let r = crate::asset_mirror::sync_once(&env.state, &bucket, &status)
+        .await
+        .unwrap();
+    assert_eq!((r.uploaded, r.deleted), (1, 1));
+    {
+        let seen = seen.lock().unwrap();
+        let new: Vec<(&str, &str, &[u8])> = seen[before..]
+            .iter()
+            .map(|(m, p, _, b)| (m.as_str(), p.as_str(), b.as_slice()))
+            .collect();
+        assert!(
+            new.contains(&("PUT", "/ro-assets/cp/item/501.webp", &b"imported icon"[..])),
+            "{new:?}"
+        );
+        assert!(
+            new.contains(&("DELETE", "/ro-assets/cp/map/prt_fild08.webp", &b""[..])),
+            "{new:?}"
+        );
+    }
+    assert_eq!(base(c.get("/assets").await.1), "https://cdn.example.org/cp");
+
+    // After a restart the state file says the bucket is complete: no uploads, CDN at once.
+    let fresh = crate::asset_mirror::Status::new("https://cdn.example.org/cp");
+    let before = seen.lock().unwrap().len();
+    let r = crate::asset_mirror::sync_once(&env.state, &bucket, &fresh)
+        .await
+        .unwrap();
+    assert_eq!(
+        (r.uploaded, r.deleted, seen.lock().unwrap().len()),
+        (0, 0, before)
+    );
+    assert_eq!(fresh.media_base(43), "https://cdn.example.org/cp");
+    env.drop().await;
+}
+
 #[tokio::test]
 async fn assets_are_served_by_id_with_cache_headers() {
     let dir = tempfile::tempdir().unwrap();

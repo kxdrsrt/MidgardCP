@@ -61,7 +61,10 @@ pub fn router(state: AppState) -> Router {
         .nest("/api/v1", crate::api::router(state.clone()))
         .fallback(crate::spa::serve)
         .layer(axum::middleware::from_fn(run_to_completion))
-        .layer(axum::middleware::map_response(security_headers))
+        .layer(axum::middleware::map_response_with_state(
+            state.clone(),
+            security_headers,
+        ))
         .layer(axum::middleware::from_fn_with_state(state.clone(), limits))
         .layer(TraceLayer::new_for_http())
         .with_state(state)
@@ -146,12 +149,15 @@ async fn run_to_completion(
     }
 }
 
-async fn security_headers(mut res: axum::response::Response) -> axum::response::Response {
+async fn security_headers(
+    State(st): State<AppState>,
+    mut res: axum::response::Response,
+) -> axum::response::Response {
     let h = res.headers_mut();
     // A handler with its own policy decides about framing there (`frame-ancestors`); `X-Frame-Options` would only
     // contradict it in older browsers.
     let own_policy = h.contains_key(axum::http::header::CONTENT_SECURITY_POLICY);
-    for (name, value) in crate::spa::security_headers() {
+    for (name, value) in crate::spa::security_headers(st.api.csp.clone()) {
         if own_policy && name == axum::http::header::X_FRAME_OPTIONS {
             continue;
         }

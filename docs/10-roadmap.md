@@ -297,8 +297,12 @@ Zuordnung zu den Phasen des Handovers: Phase 1 = M0–M2, Phase 2 = M3–M5, Pha
 - [x] **Paperdoll über zrenderer-Sidecar** ([06](06-assets-and-rendering.md) §5): Ressourcen-Export aus dem Client,
   Compose-Dienst, Bild in Charakterkarte und Profil, Cache. Abnahme gemessen: 92 ms erstes Bild, 4,6 ms aus dem Cache
   (Ziel „warm < 20 ms“ erfüllt); 20 Referenz-Looks gegen den eigenen Renderer erst mit M9.
-- [ ] S3/R2, Atlas (erst messen: mit HTTP/2 und `immutable`-Cache vermutlich unnötig); Client-Auflösung nach RustyGRF
-  R1 umziehen.
+- [x] **S3/R2** ([06](06-assets-and-rendering.md) §2): Spiegel der Bilder in einen S3-kompatiblen Bucket, Browser
+  laden erst nach vollständiger Spiegelung von dort. Unit-Tests (Signatur gegen botocore, Schlüssel-Kodierung,
+  Auswahl der Dateien, Umschalten), HTTP-Test mit Fake-S3 (Fehler, nur Änderungen, Löschen, Neustart, CSP) mit zwei
+  Gegenproben; echt gegen SeaweedFS mit Signaturprüfung und im Browser geprüft.
+- [ ] Atlas (erst messen: mit HTTP/2 und `immutable`-Cache vermutlich unnötig); Client-Auflösung nach RustyGRF R1
+  umziehen.
 
 - Asset-Store (lokal/S3), ZIP-Import, Einzelupload, WebP/Atlas; Feature `rustygrf` (Client-Import, Paket-Build);
   Paperdoll über zrenderer-Sidecar (optional); Theme-Editor. Eigener Renderer erst nach v1 (M9).
