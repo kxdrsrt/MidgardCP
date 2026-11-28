@@ -167,6 +167,14 @@ scripts/check-companion-npc.sh   # companion/npc/*.txt must load in a real map s
 See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and [SECURITY.md](SECURITY.md) to report a
 vulnerability privately.
 
+## Credits and attribution
+
+MidgardCP is made by **Chuu** ([kxdrsrt](https://github.com/kxdrsrt)).
+
+**Attribution policy of this project:** keep the credit in every fork, rebuild and redistribution: the "Made by Chuu" line (linked to <https://github.com/kxdrsrt>) in the footer of the web app, the launcher page and the e-mails, and the copyright notice with the author's name in `LICENSE-MIT` and `NOTICE`. Please do not remove, hide or rewrite them. 
+
+What the licence itself requires: under MIT you must keep the copyright and licence notice (the author's name is in it); under Apache-2.0 you must keep the notices of the `NOTICE` file as well. A visible credit in the user interface is **not** a condition of either licence. It is this project's policy and request, so a fork that removes it is still within the licence but is not what the author asks for. If you want the credit to be a binding condition for future versions, the licence has to change (for example AGPL-3.0 with an attribution term under its section 7(b)); the versions already published stay under MIT OR Apache-2.0.
+
 ## License
 
 Dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option. Third-party notices:
