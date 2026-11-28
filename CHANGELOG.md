@@ -8,6 +8,7 @@ changes; they are always listed under **Breaking**.
 
 ### Added
 
+- `scripts/animate-banner.py`: an animated WebP banner (or logo) from a transparent logo; the server serves a hand-placed `hero-<n>.webp`. Nav icons before the main menu entries. Documentation of the look options in `docs/09-deployment.md` §4c.
 - Sign in by magic link with the user name as well as the e-mail address (`/auth/login-code/request` and `/auth/login-code` accept either; the answer is the same for a name nobody has). On the sign-in page "Sign in with magic link" sends the mail at once when something is typed in; "Use another e-mail or user name" leads back.
 - `/sso/signup?client=<id>` and `start_url` in `[[sso.client]]`: the "Sign Up" button of a site opens the registration here and, once the person is registered and signed in, leads back to the site's own sign-in. After a sign-in the web app now loads `/me` as a full page, so a waiting sign-in of another site is continued.
 - Mail footer with icon links (`discord`, `github`, `forum`, `panel` or an image URL per link in `[[mail.brand.links]]`), the Gravity trademark notice and a credit line; the code is set in heavy typewriter type. "Made by Chuu" in the footer of the web app, the launcher page and the mails.

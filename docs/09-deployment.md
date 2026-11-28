@@ -244,6 +244,27 @@ Autorisierung `<cp>/sso/authorize`, Token `<cp>/sso/token`, Benutzerinfo `<cp>/s
 E-Mail `email`, alle drei „Force“-Felder `1` (Konto wird ohne Zwischenschritt angelegt). Lokale Registrierung im Forum danach abschalten
 (`allow_sign_up = 0`), sonst könnte jemand ein Forum-Konto mit fremder Adresse vorab anlegen.
 
+### „Registrieren“-Knopf der anderen Seite
+
+Mit `start_url` am Eintrag (`start_url = "https://board.example.org/auth/generic"`) gibt es `GET /sso/signup?client=<id>`: öffnet die
+Registrierung hier und führt nach Registrierung und Anmeldung zurück zur Anmeldung der Seite (der Zustand wartet 15 Minuten in demselben
+Cookie). Der „Sign Up“-Knopf der Seite zeigt auf diese Adresse. Nach jeder Anmeldung lädt die Web-App `/me` als ganze Seite, damit eine
+wartende Anfrage fortgesetzt wird.
+
+## 4c. Aussehen: Mails, Link-Vorschau, Banner
+
+* **Mails** sind multipart (vollständiger Text und HTML). `[mail.brand]`: `name`, `logo_url` (absolute URL), `logo_width`, `header_color`,
+  `accent_color`, `accent_text_color`, `[[mail.brand.links]]` mit `label`, `url` und `icon` (`discord`, `github`, `forum`, `panel` oder eine
+  Bild-URL). Die Fußzeile trägt den Hinweis auf die Marke von Gravity und „Made by Chuu“; beides gehört zum Programm und ist nicht einstellbar.
+* **Link-Vorschau** (Discord, Telegram, soziale Netze): die Seite liefert Titel, Slogan und `og:`/`twitter:`-Tags aus den Website-Einstellungen.
+  Das Bild: `server.preview_image_url` (1200×630), sonst das Banner, sonst das Logo. Plattformen merken sich das Bild; bei einer Änderung eine neue
+  Datei-URL nehmen.
+* **Banner**: JPEG über Staff → Website. Ein **animiertes** Banner (WebP) legt der Betreiber als `<data>/assets/site/hero-<Zahl>.webp` ab und trägt
+  den Namen in `site_setting` (Schlüssel `site`, Feld `hero`) ein. `scripts/animate-banner.py` macht aus einem transparenten Logo ein
+  solches Banner (Flammen oben wehen, Funken steigen auf, die Schrift bleibt ruhig). Ein animiertes WebP lässt sich nicht pausieren.
+* **CDN**: ein Cache, der `Cache-Control` überschreibt (Cloudflare: 4 Stunden), würde ein geändertes Theme lange zeigen; der Link auf
+  `/theme.css` trägt deshalb `?v=<Prüfsumme>`. Dateien unter `/media/site/` haben pro Änderung einen neuen Namen.
+
 ## 4. Upgrades und Backups
 
 - Postgres-Migrationen laufen beim Start (Advisory-Lock, nur eine Instanz migriert); Down-Migrationen gibt es nicht →
