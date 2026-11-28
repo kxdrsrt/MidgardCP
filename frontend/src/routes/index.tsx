@@ -117,6 +117,14 @@ function Home() {
   )
 }
 
+/** The banner fades out towards all four edges, so it never shows a box edge against the page, whatever its size or crop. */
+const HERO_EDGE_FADE = {
+  maskImage: 'linear-gradient(to right, transparent, #000 7%, #000 93%, transparent), linear-gradient(to bottom, transparent, #000 10%, #000 90%, transparent)',
+  maskComposite: 'intersect',
+  WebkitMaskImage: 'linear-gradient(to right, transparent, #000 7%, #000 93%, transparent), linear-gradient(to bottom, transparent, #000 10%, #000 90%, transparent)',
+  WebkitMaskComposite: 'source-in',
+} as const
+
 /**
  * The opening band: the owner's banner behind the name, with a scrim from the page colour so text keeps its contrast
  * on any artwork. Without a banner, a quiet surface in the theme's colours.
@@ -126,7 +134,7 @@ function Hero({ image, children }: { image: string | null; children: ReactNode }
     <section className="relative isolate -mx-4 overflow-hidden px-6 pt-16 pb-12 sm:mx-0 sm:rounded-2xl sm:px-12 sm:pt-24 sm:pb-16">
       {image ? (
         <>
-          <img src={image} alt="" className="absolute inset-0 -z-20 size-full object-cover" fetchPriority="high" />
+          <img src={image} alt="" className="absolute inset-0 -z-20 size-full object-cover" style={HERO_EDGE_FADE} fetchPriority="high" />
           {/* Two scrims: from the bottom and from the text side, so the copy stays readable on any artwork. */}
           <div className="absolute inset-0 -z-10 bg-gradient-to-t from-background via-background/70 to-background/20" aria-hidden />
           <div className="absolute inset-0 -z-10 bg-gradient-to-r from-background/90 via-background/55 to-transparent" aria-hidden />
