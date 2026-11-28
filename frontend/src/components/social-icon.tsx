@@ -41,6 +41,13 @@ export function socialKind(url: string): keyof typeof PATHS | 'forum' | null {
   return null
 }
 
+/** Button colours of a network that has a brand colour (Discord blurple), so the link stands out; empty for the others. */
+export function socialButtonClass(url: string): string {
+  return socialKind(url) === 'discord'
+    ? 'border-transparent bg-[#5865F2] text-white hover:bg-[#4752C4] hover:text-white dark:border-transparent dark:bg-[#5865F2] dark:hover:bg-[#4752C4]'
+    : ''
+}
+
 export function SocialIcon({ url, className }: { url: string; className?: string }): ReactNode {
   const kind = socialKind(url)
   if (kind && kind !== 'forum') {

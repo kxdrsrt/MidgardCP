@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { post } from '@/lib/api'
 import { chooseLanguage } from '@/i18n'
-import { SocialIcon } from '@/components/social-icon'
+import { SocialIcon, socialButtonClass } from '@/components/social-icon'
 import { RealmChips } from '@/components/public/realm-chips'
 import { useDownloads, usePages } from '@/lib/content'
 import { useSite, useSiteName } from '@/lib/site'
@@ -48,7 +48,7 @@ function Footer() {
           <ul className="flex flex-wrap items-center justify-center gap-3">
             {links.map((l) => (
               <li key={l.url}>
-                <Button asChild variant="outline" size="lg" className="px-5 text-base">
+                <Button asChild variant="outline" size="lg" className={`px-5 text-base ${socialButtonClass(l.url)}`}>
                   <a href={l.url} rel="noopener noreferrer nofollow">
                     <SocialIcon url={l.url} className="size-5" /> {l.label}
                   </a>
