@@ -271,13 +271,17 @@ pub async fn session(
 #[derive(Deserialize, utoipa::ToSchema)]
 pub struct RegisterBody {
     email: String,
-    /// Login name of the master account; the game accounts get the same name (4–23 letters, digits, `_`).
+    /// Login name of the master account, also the forum name (3–30 characters: letters, digits, spaces, `_ . -`).
+    /// The game accounts get the same name if it fits the game (4–23 of `A-Z a-z 0-9 _`).
     username: String,
     password: String,
     /// Character gender of the game accounts, `M` (default) or `F`.
     #[serde(default)]
     sex: Option<String>,
-    /// Only if the master password does not fit the game's limits (6–23 printable ASCII) or should differ.
+    /// Name of the game accounts: needed only if the user name does not fit the game's limits, or should differ.
+    #[serde(default)]
+    game_username: Option<String>,
+    /// Only if the master password does not fit the game's limits (6–23 printable ASCII, no spaces) or should differ.
     #[serde(default)]
     game_password: Option<String>,
     locale: Option<String>,
@@ -286,7 +290,7 @@ pub struct RegisterBody {
 /// Same answer whether the address is new or taken (no account probing): 202 and a mail. A new account gets a
 /// confirmation link (the game accounts follow once it is used), an existing one a note with a link to the password
 /// reset. A taken user name or an address of a throw-away mail service is refused.
-#[utoipa::path(post, path = "/auth/register", tag = "auth", request_body = RegisterBody, responses((status = ACCEPTED, body = CheckMail, description = "Accepted"), (status = FORBIDDEN, body = Problem, content_type = "application/problem+json", description = "`registration_closed`"), (status = CONFLICT, body = Problem, content_type = "application/problem+json", description = "`username_taken`"), (status = UNPROCESSABLE_ENTITY, body = Problem, content_type = "application/problem+json", description = "`email_invalid`, `email_disposable`, `username_invalid`, `username_reserved`, `sex_invalid`, `game_password_required`, `game_password_invalid` or a password policy code"), (status = TOO_MANY_REQUESTS, body = Problem, content_type = "application/problem+json", description = "Rate limit")))]
+#[utoipa::path(post, path = "/auth/register", tag = "auth", request_body = RegisterBody, responses((status = ACCEPTED, body = CheckMail, description = "Accepted"), (status = FORBIDDEN, body = Problem, content_type = "application/problem+json", description = "`registration_closed`"), (status = CONFLICT, body = Problem, content_type = "application/problem+json", description = "`username_taken`"), (status = UNPROCESSABLE_ENTITY, body = Problem, content_type = "application/problem+json", description = "`email_invalid`, `email_disposable`, `username_invalid`, `username_reserved`, `sex_invalid`, `game_username_required`, `game_username_invalid`, `game_username_taken`, `game_password_required`, `game_password_invalid` or a password policy code"), (status = TOO_MANY_REQUESTS, body = Problem, content_type = "application/problem+json", description = "Rate limit")))]
 pub async fn register(
     State(st): State<AppState>,
     ip: ClientIp,
@@ -302,10 +306,13 @@ pub async fn register(
     password::check_policy(&b.password).map_err(ApiError::bad)?;
     let secret = crate::signup::prepare(
         &st,
+        &name,
         &b.password,
+        b.game_username.as_deref(),
         b.game_password.as_deref(),
         b.sex.as_deref(),
-    )?;
+    )
+    .await?;
     let loc = locale(b.locale.as_deref());
     let hash = password::hash(&b.password);
     match accounts::create_master(&st.pg, &email, &name, &hash, loc, secret.as_deref(), false)
@@ -358,7 +365,7 @@ pub async fn login(
     let valid = if ident.contains('@') {
         check_email(&ident).is_ok()
     } else {
-        midgard_rathena::accounts::check_userid(&ident).is_ok()
+        crate::signup::valid_master_name(b.email.trim())
     };
     if !valid {
         password::verify(&b.password, password::dummy_hash());

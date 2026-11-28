@@ -1,32 +1,42 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Field } from '@/components/form'
-import { Label } from '@/components/ui/label'
 
-/** What the sign-up pages ask for besides the e-mail address: the master account's name and password, and the gender. */
+/** The game client takes `A-Z a-z 0-9 _` (4–23) as name and printable ASCII without spaces (6–23) as password. */
+const GAME_NAME = /^[A-Za-z0-9_]{4,23}$/
+const GAME_PASSWORD = /^[\x21-\x7e]{6,23}$/
+
+/** What the sign-up pages ask for besides the e-mail address: the master account's name and password. */
 export function useMasterFields(initialName = '') {
   const [username, setUsername] = useState(initialName)
   const [password, setPassword] = useState('')
-  const [sex, setSex] = useState<'M' | 'F'>('M')
   const [separate, setSeparate] = useState(false)
+  const [gameUsername, setGameUsername] = useState('')
   const [gamePassword, setGamePassword] = useState('')
+  // The master name or password may be fine for the site but not for the game: then the game part is a must.
+  const mustSeparate =
+    (username.trim() !== '' && !GAME_NAME.test(username.trim())) ||
+    (password !== '' && !GAME_PASSWORD.test(password))
+  const showGame = separate || mustSeparate
   return {
     username,
     setUsername,
     password,
     setPassword,
-    sex,
-    setSex,
+    mustSeparate,
+    showGame,
     separate,
     setSeparate,
+    gameUsername,
+    setGameUsername,
     gamePassword,
     setGamePassword,
     /** The part of the request body these fields stand for. */
     body: () => ({
       username: username.trim(),
       password,
-      sex,
-      ...(separate && gamePassword ? { game_password: gamePassword } : {}),
+      ...(showGame && gameUsername.trim() ? { game_username: gameUsername.trim() } : {}),
+      ...(showGame && gamePassword ? { game_password: gamePassword } : {}),
     }),
   }
 }
@@ -54,34 +64,35 @@ export function MasterFields({ state: m }: { state: MasterFieldsState }) {
         autoComplete="new-password"
         hint={t('auth.passwordHint')}
       />
-      <fieldset className="grid gap-1.5">
-        <Label asChild>
-          <legend>{t('games.sex')}</legend>
-        </Label>
-        <div className="flex gap-4 text-sm">
-          {(['M', 'F'] as const).map((s) => (
-            <label key={s} className="flex items-center gap-2">
-              <input type="radio" name="sex" value={s} checked={m.sex === s} onChange={() => m.setSex(s)} />
-              {s === 'M' ? t('games.male') : t('games.female')}
-            </label>
-          ))}
-        </div>
-        <p className="text-xs text-muted-foreground">{t('auth.sexHint')}</p>
-      </fieldset>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={m.separate} onChange={(e) => m.setSeparate(e.target.checked)} />
-        {t('auth.separateGamePassword')}
-      </label>
-      {m.separate && (
-        <Field
-          id="game-password"
-          label={t('auth.gamePassword')}
-          type="password"
-          value={m.gamePassword}
-          onChange={m.setGamePassword}
-          autoComplete="new-password"
-          hint={t('auth.gamePasswordHint')}
+        <input
+          type="checkbox"
+          checked={m.showGame}
+          disabled={m.mustSeparate}
+          onChange={(e) => m.setSeparate(e.target.checked)}
         />
+        {t('auth.separateGame')}
+      </label>
+      {m.showGame && (
+        <>
+          <Field
+            id="game-username"
+            label={t('auth.gameUsername')}
+            value={m.gameUsername}
+            onChange={m.setGameUsername}
+            autoComplete="off"
+            hint={t('auth.gameUsernameHint')}
+          />
+          <Field
+            id="game-password"
+            label={t('auth.gamePassword')}
+            type="password"
+            value={m.gamePassword}
+            onChange={m.setGamePassword}
+            autoComplete="new-password"
+            hint={t('auth.gamePasswordHint')}
+          />
+        </>
       )}
       <p className="text-xs text-muted-foreground">{t('auth.masterExplain')}</p>
     </>

@@ -3231,6 +3231,7 @@ export interface components {
             /** @description Needed only if the provider gave no confirmed address. */
             email?: string | null;
             game_password?: string | null;
+            game_username?: string | null;
             locale?: string | null;
             password: string;
             sex?: string | null;
@@ -4775,13 +4776,18 @@ export interface components {
         };
         RegisterBody: {
             email: string;
-            /** @description Only if the master password does not fit the game's limits (6–23 printable ASCII) or should differ. */
+            /** @description Only if the master password does not fit the game's limits (6–23 printable ASCII, no spaces) or should differ. */
             game_password?: string | null;
+            /** @description Name of the game accounts: needed only if the user name does not fit the game's limits, or should differ. */
+            game_username?: string | null;
             locale?: string | null;
             password: string;
             /** @description Character gender of the game accounts, `M` (default) or `F`. */
             sex?: string | null;
-            /** @description Login name of the master account; the game accounts get the same name (4–23 letters, digits, `_`). */
+            /**
+             * @description Login name of the master account, also the forum name (3–30 characters: letters, digits, spaces, `_ . -`).
+             *     The game accounts get the same name if it fits the game (4–23 of `A-Z a-z 0-9 _`).
+             */
             username: string;
         };
         ReplyBody: {
@@ -10579,7 +10585,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `email_invalid`, `email_disposable`, `username_invalid`, `username_reserved`, `game_password_required`, … or a password policy code */
+            /** @description `email_invalid`, `email_disposable`, `username_invalid`, `username_reserved`, `game_username_required`, `game_password_required`, … or a password policy code */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -11020,7 +11026,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `email_invalid`, `email_disposable`, `username_invalid`, `username_reserved`, `sex_invalid`, `game_password_required`, `game_password_invalid` or a password policy code */
+            /** @description `email_invalid`, `email_disposable`, `username_invalid`, `username_reserved`, `sex_invalid`, `game_username_required`, `game_username_invalid`, `game_username_taken`, `game_password_required`, `game_password_invalid` or a password policy code */
             422: {
                 headers: {
                     [name: string]: unknown;

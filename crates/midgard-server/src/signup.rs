@@ -1,10 +1,12 @@
 //! Master accounts: the sign-up rules shared by every way to sign up (form, provider, link).
 //!
 //! - Addresses of throw-away mail services are refused ([`check_signup_email`]).
-//! - The user name is the login name of the master account and the name of its game accounts. It must be free in
-//!   MidgardCP and in every realm that gets a game account ([`check_username`]).
-//! - The game accounts (same name, same password unless a separate game password is given) are made once the e-mail
-//!   address is confirmed ([`after_verification`]). Until then the password waits sealed with the server key in
+//! - The user name is the login name of the master account (also the forum name). It may hold spaces and a few
+//!   symbols ([`valid_master_name`]) and must be free in MidgardCP ([`check_username`]).
+//! - The game accounts get the same name and password unless a separate game name or password is given (the game
+//!   client takes only `A-Z a-z 0-9 _` for the name and printable ASCII without spaces for the password). The name
+//!   must be free in every realm that gets a game account ([`prepare`]). They are made once the e-mail address is
+//!   confirmed ([`after_verification`]). Until then the password waits sealed with the server key in
 //!   `account.signup_secret`, so an unconfirmed address never creates a game account.
 
 use std::collections::HashSet;
@@ -105,38 +107,59 @@ fn provisioned_realms(st: &AppState) -> impl Iterator<Item = &midgard_core::Real
         .filter(|r| r.enabled && r.signup_game_account)
 }
 
-/// Checks the format of the master account name and that it is free everywhere. Returns the name as typed (trimmed).
+/// Letters of the Latin-1 supplement and Latin Extended-A/B (ä, é, ñ, ø …): fine in a display name, and too few and
+/// too familiar to be a way to impersonate someone, unlike Cyrillic or Greek look-alikes.
+fn is_latin_letter(c: char) -> bool {
+    matches!(c, '\u{C0}'..='\u{24F}') && c.is_alphabetic()
+}
+
+/// The master account name: 3–30 characters, letters (also accented Latin ones), digits, single spaces inside, and
+/// `_ . -`. No `@`, so a name can never be mistaken for an e-mail address at sign-in.
+pub fn valid_master_name(name: &str) -> bool {
+    (3..=30).contains(&name.chars().count())
+        && name == name.trim()
+        && !name.contains("  ")
+        && name.chars().any(char::is_alphanumeric)
+        && name.chars().all(|c| {
+            c.is_ascii_alphanumeric() || matches!(c, ' ' | '_' | '.' | '-') || is_latin_letter(c)
+        })
+}
+
+fn is_reserved(name: &str) -> bool {
+    RESERVED.iter().any(|r| r.eq_ignore_ascii_case(name))
+}
+
+/// Checks the format of the master account name and that no master account has it. Returns the name as typed (trimmed).
 pub async fn check_username(st: &AppState, name: &str) -> ApiResult<String> {
     let name = name.trim();
-    game::check_userid(name).map_err(|_| ApiError::bad("username_invalid"))?;
-    if RESERVED.iter().any(|r| r.eq_ignore_ascii_case(name)) {
+    if !valid_master_name(name) {
+        return Err(ApiError::bad("username_invalid"));
+    }
+    if is_reserved(name) {
         return Err(ApiError::bad("username_reserved"));
     }
     if accounts::username_taken(&st.pg, name).await? {
         return Err(ApiError::conflict("username_taken"));
-    }
-    for cfg in provisioned_realms(st) {
-        let Some(pools) = st.api.realms.get(&cfg.id) else {
-            continue;
-        };
-        if game::userid_exists(&pools.read, name).await? {
-            return Err(ApiError::conflict("username_taken"));
-        }
     }
     Ok(name.to_owned())
 }
 
 #[derive(Serialize, Deserialize)]
 struct GameSecret {
+    /// Name of the game accounts; empty in data sealed before game names existed (then the master name).
+    #[serde(default)]
+    userid: String,
     password: String,
     sex: char,
 }
 
-/// Validates the game password and gender and seals them for later. `None` if no realm makes a game account.
-/// Without a separate game password the master password is used and must fit the game's limits (6–23 printable ASCII).
-pub fn prepare(
+/// Validates the game name, game password and gender and seals them for later. `None` if no realm makes a game
+/// account. Without a separate game name or password the master's are used and must fit the game's limits.
+pub async fn prepare(
     st: &AppState,
+    master_name: &str,
     master_password: &str,
+    game_username: Option<&str>,
     game_password: Option<&str>,
     sex: Option<&str>,
 ) -> ApiResult<Option<Vec<u8>>> {
@@ -148,10 +171,36 @@ pub fn prepare(
         Some("F") | Some("f") => 'F',
         Some(_) => return Err(ApiError::bad("sex_invalid")),
     };
-    let separate = game_password.filter(|p| !p.is_empty());
-    let password = separate.unwrap_or(master_password);
+
+    let own_name = game_username.map(str::trim).filter(|n| !n.is_empty());
+    let userid = own_name.unwrap_or(master_name);
+    game::check_userid(userid).map_err(|_| {
+        ApiError::bad(if own_name.is_some() {
+            "game_username_invalid"
+        } else {
+            "game_username_required"
+        })
+    })?;
+    if is_reserved(userid) {
+        return Err(ApiError::bad("username_reserved"));
+    }
+    for cfg in provisioned_realms(st) {
+        let Some(pools) = st.api.realms.get(&cfg.id) else {
+            continue;
+        };
+        if game::userid_exists(&pools.read, userid).await? {
+            return Err(ApiError::conflict(if own_name.is_some() {
+                "game_username_taken"
+            } else {
+                "username_taken"
+            }));
+        }
+    }
+
+    let own_password = game_password.filter(|p| !p.is_empty());
+    let password = own_password.unwrap_or(master_password);
     game::check_password(password).map_err(|_| {
-        ApiError::bad(if separate.is_some() {
+        ApiError::bad(if own_password.is_some() {
             "game_password_invalid"
         } else {
             "game_password_required"
@@ -161,6 +210,7 @@ pub fn prepare(
         st,
         SECRET_LABEL,
         &GameSecret {
+            userid: userid.to_owned(),
             password: password.to_owned(),
             sex,
         },
@@ -168,7 +218,8 @@ pub fn prepare(
     Ok(Some(sealed.into_bytes()))
 }
 
-/// Makes the game accounts of a master account (one per realm) and links them. A realm that fails (read-only, name
+/// Makes the game accounts of a master account (one per realm) and links them. `username` is the master name, used
+/// as game name only for data sealed before game names existed. A realm that fails (read-only, name
 /// taken meanwhile) is logged and skipped: the player can create the account by hand.
 pub async fn provision(
     st: &AppState,
@@ -184,6 +235,11 @@ pub async fn provision(
         tracing::warn!(%account_id, "sealed game-account data unreadable");
         return;
     };
+    let userid = if secret.userid.is_empty() {
+        username
+    } else {
+        secret.userid.as_str()
+    };
     for cfg in provisioned_realms(st) {
         let Some(write) = st.api.realms.get(&cfg.id).and_then(|p| p.write.as_ref()) else {
             tracing::warn!(realm = %cfg.id, "realm is read-only: no game account made at sign-up");
@@ -192,7 +248,7 @@ pub async fn provision(
         match game::create(
             write,
             cfg.password_scheme,
-            username,
+            userid,
             &secret.password,
             secret.sex,
             email,
@@ -200,8 +256,7 @@ pub async fn provision(
         .await
         {
             Ok(id) => {
-                match accounts::add_link(&st.pg, account_id, &cfg.id, id as i32, username, true)
-                    .await
+                match accounts::add_link(&st.pg, account_id, &cfg.id, id as i32, userid, true).await
                 {
                     Ok(true) => {}
                     Ok(false) => {
@@ -218,7 +273,7 @@ pub async fn provision(
                     Some(&id.to_string()),
                     Some(&cfg.id),
                     None,
-                    json!({ "userid": username, "via": "signup" }),
+                    json!({ "userid": userid, "via": "signup" }),
                 )
                 .await;
             }
@@ -282,5 +337,35 @@ mod tests {
         c.email_domain_allow.clear();
         assert!(!is_blocked_address(&c, "a@mail.tm"));
         assert!(is_blocked_address(&c, "a@spam.example"));
+    }
+
+    #[test]
+    fn master_names_may_have_spaces_and_a_few_symbols() {
+        for n in [
+            "Mave",
+            "Ana Maria",
+            "Müller",
+            "René_1",
+            "a.b-c",
+            "Kai 99",
+            "abc",
+        ] {
+            assert!(valid_master_name(n), "{n}");
+        }
+        for n in [
+            "ab",
+            " Mave",
+            "Mave ",
+            "Ma  ve",
+            "a@b.de",
+            "Mave!",
+            "Иван",
+            "Ａdmin",
+            "___",
+            &"x".repeat(31),
+            "tab\tname",
+        ] {
+            assert!(!valid_master_name(n), "{n}");
+        }
     }
 }

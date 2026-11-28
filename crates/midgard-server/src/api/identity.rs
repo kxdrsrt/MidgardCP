@@ -129,13 +129,16 @@ pub struct PendingView {
 
 /// A name from the provider turned into a user name, if one results.
 fn suggest_username(name: Option<&str>) -> Option<String> {
-    let s: String = name?
+    let s = name?
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
         .chars()
-        .map(|c| if c.is_whitespace() { '_' } else { c })
-        .filter(|c| c.is_ascii_alphanumeric() || *c == '_')
-        .take(23)
-        .collect();
-    midgard_rathena::accounts::check_userid(&s).ok().map(|()| s)
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, ' ' | '_' | '.' | '-'))
+        .take(30)
+        .collect::<String>();
+    let s = s.trim().to_owned();
+    crate::signup::valid_master_name(&s).then_some(s)
 }
 
 /// The sign-up that waits for a user name and password (every new person coming from a provider), if any.
@@ -166,6 +169,8 @@ pub struct CompleteBody {
     #[serde(default)]
     sex: Option<String>,
     #[serde(default)]
+    game_username: Option<String>,
+    #[serde(default)]
     game_password: Option<String>,
     #[serde(default)]
     locale: Option<String>,
@@ -181,7 +186,7 @@ pub struct CompleteBody {
         (status = NOT_FOUND, body = Problem, content_type = ERR, description = "Nothing waiting (or expired)"),
         (status = FORBIDDEN, body = Problem, content_type = ERR, description = "`registration_closed`"),
         (status = CONFLICT, body = Problem, content_type = ERR, description = "`username_taken`, `account_exists`"),
-        (status = UNPROCESSABLE_ENTITY, body = Problem, content_type = ERR, description = "`email_invalid`, `email_disposable`, `username_invalid`, `username_reserved`, `game_password_required`, … or a password policy code"),
+        (status = UNPROCESSABLE_ENTITY, body = Problem, content_type = ERR, description = "`email_invalid`, `email_disposable`, `username_invalid`, `username_reserved`, `game_username_required`, `game_password_required`, … or a password policy code"),
         (status = TOO_MANY_REQUESTS, body = Problem, content_type = ERR, description = "Rate limit")))]
 pub async fn complete(
     State(st): State<AppState>,
@@ -198,10 +203,13 @@ pub async fn complete(
     midgard_core::password::check_policy(&b.password).map_err(ApiError::bad)?;
     let secret = crate::signup::prepare(
         &st,
+        &name,
         &b.password,
+        b.game_username.as_deref(),
         b.game_password.as_deref(),
         b.sex.as_deref(),
-    )?;
+    )
+    .await?;
     let loc = locale(b.locale.as_deref());
     let hash = midgard_core::password::hash(&b.password);
     let jar = jar.remove(oauth::removal(PENDING_COOKIE, "/"));

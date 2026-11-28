@@ -30,9 +30,9 @@ pub fn check_userid(userid: &str) -> Result<(), GameAccountError> {
     }
 }
 
-/// The client sends at most 23 bytes; printable ASCII avoids code page trouble between client and server.
+/// The client sends at most 23 bytes; printable ASCII without spaces avoids code page and copy-and-paste trouble.
 pub fn check_password(pw: &str) -> Result<(), GameAccountError> {
-    let ok = (6..=23).contains(&pw.len()) && pw.bytes().all(|b| (0x20..0x7f).contains(&b));
+    let ok = (6..=23).contains(&pw.len()) && pw.bytes().all(|b| (0x21..0x7f).contains(&b));
     if ok {
         Ok(())
     } else {
@@ -164,6 +164,7 @@ mod tests {
         assert!(check_password("geheim1").is_ok());
         assert!(
             check_password("kurz").is_err()
+                && check_password("mit leerzeichen").is_err()
                 && check_password("ümlaut99").is_err()
                 && check_password(&"x".repeat(24)).is_err()
         );

@@ -159,7 +159,7 @@ impl Env {
         let (s, b) = c
             .post(
                 "/auth/register",
-                json!({ "email": email, "username": username_for(name), "password": password }),
+                json!({ "email": email, "username": username_for(name), "password": password, "game_password": game_password_for(password) }),
             )
             .await;
         assert_eq!(s, StatusCode::ACCEPTED, "{b}");
@@ -208,6 +208,11 @@ fn username_for(name: &str) -> String {
         u.push('x');
     }
     u
+}
+
+/// Passwords with spaces are fine for the master account but not for the game: they come with a game password.
+fn game_password_for(password: &str) -> Option<&'static str> {
+    password.contains(' ').then_some("ingame88")
 }
 
 /// A browser: keeps the session cookie and the CSRF token.
@@ -350,14 +355,14 @@ async fn setup_creates_exactly_one_admin() {
 async fn register_verify_and_create_a_game_account_that_rathena_accepts() {
     let Some(env) = Env::new().await else { return };
     let mut c = env.client();
-    let (s, b) = c.post("/auth/register", json!({ "email": "player@cp.test", "username": "Player", "password": "player password 1", "sex": "F", "locale": "de" })).await;
+    let (s, b) = c.post("/auth/register", json!({ "email": "player@cp.test", "username": "Player", "password": "player-password-1", "sex": "F", "locale": "de" })).await;
     assert_eq!(
         (s, b["status"].as_str()),
         (StatusCode::ACCEPTED, Some("check_mail")),
         "{b}"
     );
     assert!(c.cookie.is_none(), "registration does not sign in");
-    let (s, b) = c.post("/auth/register", json!({ "email": "PLAYER@cp.test", "username": "Twin_user", "password": "other password 1" })).await;
+    let (s, b) = c.post("/auth/register", json!({ "email": "PLAYER@cp.test", "username": "Twin_user", "password": "other-password-1" })).await;
     assert_eq!(
         (s, b["status"].as_str()),
         (StatusCode::ACCEPTED, Some("check_mail")),
@@ -373,31 +378,43 @@ async fn register_verify_and_create_a_game_account_that_rathena_accepts() {
     // The rules for the master account: free name, a real address, a password the game accepts.
     for (body, code) in [
         (
-            json!({ "email": "other@cp.test", "username": "player", "password": "player password 1" }),
+            json!({ "email": "other@cp.test", "username": "player", "password": "player-password-1" }),
             "username_taken",
         ),
         (
-            json!({ "email": "other@cp.test", "username": "Admin", "password": "player password 1" }),
+            json!({ "email": "other@cp.test", "username": "Admin", "password": "player-password-1" }),
             "username_reserved",
         ),
         (
-            json!({ "email": "other@cp.test", "username": "ab", "password": "player password 1" }),
+            json!({ "email": "other@cp.test", "username": "ab", "password": "player-password-1" }),
             "username_invalid",
         ),
         (
-            json!({ "email": "other@cp.test", "username": "Bad Name", "password": "player password 1" }),
+            json!({ "email": "other@cp.test", "username": "Bad!Name", "password": "player-password-1" }),
             "username_invalid",
         ),
         (
-            json!({ "email": "other@mail.tm", "username": "Other_one", "password": "player password 1" }),
+            json!({ "email": "other@cp.test", "username": "Bad Name", "password": "player-password-1" }),
+            "game_username_required",
+        ),
+        (
+            json!({ "email": "other@cp.test", "username": "Bad Name", "password": "player-password-1", "game_username": "no spaces" }),
+            "game_username_invalid",
+        ),
+        (
+            json!({ "email": "other@cp.test", "username": "Other_one", "password": "with spaces in it" }),
+            "game_password_required",
+        ),
+        (
+            json!({ "email": "other@mail.tm", "username": "Other_one", "password": "player-password-1" }),
             "email_disposable",
         ),
         (
-            json!({ "email": "other@EmailOnDeck.com", "username": "Other_one", "password": "player password 1" }),
+            json!({ "email": "other@EmailOnDeck.com", "username": "Other_one", "password": "player-password-1" }),
             "email_disposable",
         ),
         (
-            json!({ "email": "other@cp.test", "username": "Other_one", "password": "player password 1", "sex": "X" }),
+            json!({ "email": "other@cp.test", "username": "Other_one", "password": "player-password-1", "sex": "X" }),
             "sex_invalid",
         ),
         (
@@ -411,11 +428,14 @@ async fn register_verify_and_create_a_game_account_that_rathena_accepts() {
     }
     let (s, b) = c.post("/auth/register", json!({ "email": "long@cp.test", "username": "Long_pass", "password": "a master password that is far too long for the game", "game_password": "ingame88" })).await;
     assert_eq!(s, StatusCode::ACCEPTED, "{b}");
+    // A display name with a space is fine for the master account when the game gets its own name.
+    let (s, b) = c.post("/auth/register", json!({ "email": "spaced@cp.test", "username": "Ana Maria", "password": "spaced-password-1", "game_username": "Ana_Maria" })).await;
+    assert_eq!(s, StatusCode::ACCEPTED, "{b}");
 
     let (s, b) = c
         .post(
             "/auth/login",
-            json!({ "email": "player@cp.test", "password": "player password 1" }),
+            json!({ "email": "player@cp.test", "password": "player-password-1" }),
         )
         .await;
     assert_eq!(s, StatusCode::OK, "{b}");
@@ -425,7 +445,7 @@ async fn register_verify_and_create_a_game_account_that_rathena_accepts() {
         .client()
         .post(
             "/auth/login",
-            json!({ "email": "PLAYER", "password": "player password 1" }),
+            json!({ "email": "PLAYER", "password": "player-password-1" }),
         )
         .await;
     assert_eq!(s, StatusCode::OK, "sign in with the user name: {b}");
@@ -473,7 +493,7 @@ async fn register_verify_and_create_a_game_account_that_rathena_accepts() {
     .unwrap();
     assert_eq!(
         pass,
-        midgard_rathena::password::hash(midgard_core::PasswordScheme::Md5, "player password 1")
+        midgard_rathena::password::hash(midgard_core::PasswordScheme::Md5, "player-password-1")
     );
     assert_eq!((sex.as_str(), group), ("F", 0));
     let (s, list) = c.get("/me/realms/hr/game-accounts").await;
@@ -513,6 +533,40 @@ async fn register_verify_and_create_a_game_account_that_rathena_accepts() {
         midgard_rathena::password::hash(midgard_core::PasswordScheme::Md5, "ingame88")
     );
 
+    // A master name with a space: the game account carries the separate game name.
+    let sid: uuid::Uuid =
+        sqlx::query_scalar("SELECT id FROM account WHERE email = 'spaced@cp.test'")
+            .fetch_one(&env.pg)
+            .await
+            .unwrap();
+    let t = midgard_store::accounts::email_token(&env.pg, sid, "verify", 1)
+        .await
+        .unwrap();
+    assert_eq!(
+        env.client()
+            .post("/auth/verify-email", json!({ "token": t }))
+            .await
+            .0,
+        StatusCode::NO_CONTENT
+    );
+    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM login WHERE userid = 'Ana_Maria'")
+        .fetch_one(&env.my)
+        .await
+        .unwrap();
+    assert_eq!(n, 1, "game account named as asked");
+    let (s, b) = env
+        .client()
+        .post(
+            "/auth/login",
+            json!({ "email": "ana maria", "password": "spaced-password-1" }),
+        )
+        .await;
+    assert_eq!(
+        s,
+        StatusCode::OK,
+        "sign in with a user name that has a space: {b}"
+    );
+
     // More game accounts by hand still work; the name is taken for good.
     let (s, b) = c.post("/me/realms/hr/game-accounts", create.clone()).await;
     assert_eq!(s, StatusCode::CREATED, "{b}");
@@ -523,7 +577,7 @@ async fn register_verify_and_create_a_game_account_that_rathena_accepts() {
     );
     let (_, b) = env
         .client()
-        .post("/auth/register", json!({ "email": "late@cp.test", "username": "player", "password": "player password 1" }))
+        .post("/auth/register", json!({ "email": "late@cp.test", "username": "player", "password": "player-password-1" }))
         .await;
     assert_eq!(
         b["code"], "username_taken",
@@ -6030,7 +6084,7 @@ impl Browser {
         let (s, b, cookies) = self
             .complete(
                 env,
-                json!({ "username": username, "password": "provider password 1" }),
+                json!({ "username": username, "password": "provider password 1", "game_password": "ingame88" }),
             )
             .await;
         assert_eq!(s, StatusCode::OK, "{b}");
@@ -6098,7 +6152,7 @@ async fn sign_in_with_providers() {
     let (s, b, _) = dina
         .complete(
             &env,
-            json!({ "username": "ab", "password": "dina password 1" }),
+            json!({ "username": "ab", "password": "dina-password-1" }),
         )
         .await;
     assert_eq!(
@@ -6112,7 +6166,7 @@ async fn sign_in_with_providers() {
     let (s, b, cookies) = dina
         .complete(
             &env,
-            json!({ "username": "Dina_cp", "password": "dina password 1" }),
+            json!({ "username": "Dina_cp", "password": "dina-password-1" }),
         )
         .await;
     assert_eq!(s, StatusCode::OK, "{b}");
@@ -6312,7 +6366,7 @@ async fn sign_in_with_providers() {
                 format!("midgard_oauth_pending={pending_cookie}"),
             )
             .body(Body::from(
-                json!({ "email": email, "username": username, "password": "steam password 1" })
+                json!({ "email": email, "username": username, "password": "steam-password-1" })
                     .to_string(),
             ))
             .unwrap();
