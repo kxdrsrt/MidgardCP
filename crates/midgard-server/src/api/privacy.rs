@@ -112,7 +112,7 @@ pub async fn delete_me(
             )
             .await?;
             let m = crate::mail::account_deleted_mail(&former.locale, &former.display_name);
-            st.api.mailer.send(&former.email, &m.subject, m.body);
+            st.api.mailer.send(&former.email, m);
             Ok((jar.add(st.api.clear_cookie()), StatusCode::NO_CONTENT))
         }
         other => Err(refused(&other)),
@@ -160,7 +160,7 @@ pub async fn admin_delete(
             )
             .await?;
             let m = crate::mail::account_deleted_mail(&former.locale, &former.display_name);
-            st.api.mailer.send(&former.email, &m.subject, m.body);
+            st.api.mailer.send(&former.email, m);
             Ok(StatusCode::NO_CONTENT)
         }
         other => Err(refused(&other)),

@@ -8,6 +8,7 @@ changes; they are always listed under **Breaking**.
 
 ### Added
 
+- HTML mails: every mail is now multipart (complete plain text plus a responsive HTML part with a header, a button for the link, the code in large type and a footer). Look set under `[mail.brand]` (`name`, `logo_url`, `header_color`, `accent_color`, `accent_text_color`, `links`). The subject of sign-in, sign-up and confirmation mails no longer contains the code.
 - Sign-in for other sites (forum): MidgardCP as an OAuth 2.0 provider (`[[sso.client]]`, `/sso/authorize`, `/sso/token`, `/sso/userinfo`; authorization code flow with PKCE, sealed one-time codes, `/login` continues through `/me`). See docs/09 §4a.
 - README banner and logo in a Ragnarok-style serif (Cinzel Decorative, OFL), under `docs/assets/`.
 

@@ -24,6 +24,17 @@ smtp_password_env = "SMTP_PASSWORD"
 from = "My Server <noreply@example.org>"
 # log_only = true                            # no SMTP: mails (also reset links) only in the log
 
+# Look of the HTML part of the mails (the plain-text part is always complete). All optional.
+# [mail.brand]
+# name = "My Server"
+# logo_url = "https://cp.example.org/media/site/logo-1.png"   # absolute https URL, light lettering, shown 220 px wide
+# header_color = "#171008"
+# accent_color = "#F2AF48"                   # button
+# accent_text_color = "#171008"
+# [[mail.brand.links]]
+# label = "Forum"
+# url = "https://forum.example.org"
+
 # Sign in with other accounts (optional; each block turns one button on). In every provider's console the redirect
 # URL is {public_url}/oauth/<name>/callback, e.g. https://cp.example.org/oauth/discord/callback.
 # [oauth.discord]                            # discord.com/developers/applications → OAuth2
