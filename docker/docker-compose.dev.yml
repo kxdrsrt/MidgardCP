@@ -1,0 +1,40 @@
+# Development backends. rAthena's SQL is mounted from local rAthena trees (it is GPL, not copied into this repo).
+#   RATHENA_HR=/path/to/rathena RATHENA_MLR=/path/to/other docker compose -f docker/docker-compose.dev.yml up -d
+name: midgardcp-dev
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: midgard
+      POSTGRES_PASSWORD: midgard-dev
+      POSTGRES_DB: midgard_cp
+    ports: ["127.0.0.1:55432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U midgard -d midgard_cp"]
+      interval: 2s
+      retries: 30
+
+  mariadb:
+    image: mariadb:11
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: root-dev
+    ports: ["127.0.0.1:53306:3306"]
+    volumes:
+      - ${RATHENA_HR:-../../xAthena-HR}/sql-files:/rathena/hr:ro
+      - ${RATHENA_MLR:-../../xAthena-M-LR}/sql-files:/rathena/mlr:ro
+      - ../companion/sql:/companion:ro
+      - ${ODINGUARD:-../../OdinGuard}/server/sql:/odinguard:ro
+      - ./dev/mariadb-init.sh:/docker-entrypoint-initdb.d/10-rathena.sh:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      retries: 60
+
+  # Catches all mails: web UI http://127.0.0.1:58025, SMTP 127.0.0.1:51025
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports: ["127.0.0.1:58025:8025", "127.0.0.1:51025:1025"]

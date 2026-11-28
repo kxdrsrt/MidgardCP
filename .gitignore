@@ -1,0 +1,32 @@
+# Rust
+/target/
+**/*.rs.bk
+/.cargo/
+
+# Frontend
+node_modules/
+/frontend/dist/
+*.tsbuildinfo
+.vite/
+
+# Lokale Konfiguration und Geheimnisse
+.env
+.env.*
+!.env.example
+/config/midgard.toml
+/data/
+*.pem
+*.key
+
+# Spieldaten (nie ins Repo)
+*.grf
+*.gpf
+*.thor
+/testdata/
+/assets-cache/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.idea/
+/docker/midgard.toml

@@ -1,0 +1,26 @@
+[package]
+name = "midgard-assets"
+description = "Item icons and other client assets for MidgardCP: itemInfo parsing, BMP to WebP"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+encoding_rs = "0.8"
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+image = { version = "0.25", default-features = false, features = ["bmp", "webp", "png", "gif", "jpeg"] }
+# Pinned revision of RustyGRF's main branch (docs/07-ecosystem.md §1); update both together.
+rgrf-core = { version = "0.2.3", git = "https://github.com/kxdrsrt/RustyGRF", rev = "9b316b3" }
+rgrf-formats = { version = "0.2.3", git = "https://github.com/kxdrsrt/RustyGRF", rev = "9b316b3" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror = "2"
+unicode-normalization = "0.1"
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

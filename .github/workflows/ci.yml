@@ -1,0 +1,124 @@
+# Lint, tests and the end-to-end test on every push and pull request (docs/09-deployment.md, "CI").
+# The tests run against public rAthena (pinned below) and OdinGuard's SQL; both are checked out next to this
+# repository, where the dev compose file, config/midgard.dev.toml and scripts/e2e.sh expect them.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # Pinned so a change upstream cannot break CI unnoticed; bump on purpose (scripts/ci-game-trees.sh).
+  RATHENA_REF: 6b917c1808cc93c65f27f47079b2c58a11df7c6c # rathena/rathena master, 2026-11
+  ODINGUARD_REF: e5e6ecbd363387a3a42614adbd544df9c7bfcdd4 # kxdrsrt/OdinGuard main
+  CARGO_BUILD_JOBS: 4
+
+jobs:
+  frontend:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.23.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: frontend
+      - run: pnpm build
+        working-directory: frontend
+      - run: pnpm lint
+        working-directory: frontend
+      - run: pnpm test
+        working-directory: frontend
+      - name: Generated API types match docs/openapi.json
+        run: pnpm check:api
+        working-directory: frontend
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: frontend-dist
+          path: frontend/dist
+          if-no-files-found: error
+          retention-days: 3
+
+  deny:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          command: check
+
+  rust:
+    needs: frontend
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: rAthena and OdinGuard next to the repository
+        run: bash scripts/ci-game-trees.sh
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: frontend-dist
+          path: frontend/dist
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-nextest
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Databases (Postgres, MariaDB with rAthena's and OdinGuard's schema)
+        run: docker compose -f docker/docker-compose.dev.yml up -d --wait
+      - name: Tests
+        run: cargo nextest run --workspace --locked --no-fail-fast
+        env:
+          MIDGARD_REQUIRE_DB: "1"
+          MIDGARD_TEST_PG: postgres://midgard:midgard-dev@127.0.0.1:55432/postgres
+          MIDGARD_TEST_MARIADB: mysql://midgard_ro:ro-dev@127.0.0.1:53306
+          MIDGARD_TEST_MARIADB_RW: mysql://midgard_rw:rw-dev@127.0.0.1:53306
+          MIDGARD_TEST_MARIADB_ROOT: mysql://root:root-dev@127.0.0.1:53306
+          RATHENA_DIR: ${{ github.workspace }}/../xAthena-HR
+
+  e2e:
+    needs: frontend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: rAthena and OdinGuard next to the repository
+        run: bash scripts/ci-game-trees.sh
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.23.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium
+        working-directory: frontend
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: release
+      - name: Browser flow to a real rAthena login (scripts/e2e.sh)
+        run: bash scripts/e2e.sh

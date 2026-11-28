@@ -1,0 +1,521 @@
+//! Web (master) accounts and their sessions, second factor, e-mail tokens and game account links.
+
+use blake2::{Blake2b, Digest, digest::consts::U32};
+use sqlx::PgPool;
+use uuid::Uuid;
+
+use crate::StoreError;
+
+pub fn token_hash(token: &str) -> Vec<u8> {
+    Blake2b::<U32>::digest(token.as_bytes()).to_vec()
+}
+
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct Account {
+    pub id: Uuid,
+    pub email: String,
+    pub email_verified: bool,
+    pub password_hash: Option<String>,
+    pub display_name: String,
+    pub locale: String,
+    pub is_admin: bool,
+    pub status: String,
+    pub auth_epoch: i32,
+    pub has_totp: bool,
+    /// Has at least one role (staff must use 2FA).
+    pub is_staff: bool,
+}
+
+const ACCOUNT_COLS: &str = "a.id, a.email::text AS email, a.email_verified_at IS NOT NULL AS email_verified, \
+    a.password_hash, a.display_name, a.locale, a.is_admin, a.status, a.auth_epoch, \
+    EXISTS (SELECT 1 FROM account_totp t WHERE t.account_id = a.id AND t.confirmed_at IS NOT NULL) AS has_totp, \
+    EXISTS (SELECT 1 FROM account_role r WHERE r.account_id = a.id) AS is_staff";
+
+pub async fn by_email(pool: &PgPool, email: &str) -> Result<Option<Account>, StoreError> {
+    let sql = format!("SELECT {ACCOUNT_COLS} FROM account a WHERE a.email = $1");
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(sql))
+        .bind(email)
+        .fetch_optional(pool)
+        .await?)
+}
+
+pub async fn by_id(pool: &PgPool, id: Uuid) -> Result<Option<Account>, StoreError> {
+    let sql = format!("SELECT {ACCOUNT_COLS} FROM account a WHERE a.id = $1");
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(sql))
+        .bind(id)
+        .fetch_optional(pool)
+        .await?)
+}
+
+/// `None` if the e-mail address is taken.
+pub async fn create(
+    pool: &PgPool,
+    email: &str,
+    display_name: &str,
+    password_hash: &str,
+    locale: &str,
+) -> Result<Option<Uuid>, StoreError> {
+    let id = Uuid::now_v7();
+    let res = sqlx::query(
+        "INSERT INTO account (id, email, display_name, password_hash, locale) VALUES ($1, $2, $3, $4, $5) \
+         ON CONFLICT (email) DO NOTHING",
+    )
+    .bind(id)
+    .bind(email)
+    .bind(display_name)
+    .bind(password_hash)
+    .bind(locale)
+    .execute(pool)
+    .await?;
+    Ok((res.rows_affected() == 1).then_some(id))
+}
+
+/// An account without a password whose address is confirmed (made by an e-mail link or code). `None` if the address
+/// has an account already.
+pub async fn create_passwordless(
+    pool: &PgPool,
+    email: &str,
+    display_name: &str,
+    locale: &str,
+) -> Result<Option<Uuid>, StoreError> {
+    let id = Uuid::now_v7();
+    let res = sqlx::query(
+        "INSERT INTO account (id, email, display_name, locale, email_verified_at) VALUES ($1, $2, $3, $4, now()) \
+         ON CONFLICT (email) DO NOTHING",
+    )
+    .bind(id)
+    .bind(email)
+    .bind(display_name)
+    .bind(locale)
+    .execute(pool)
+    .await?;
+    Ok((res.rows_affected() == 1).then_some(id))
+}
+
+/// Raises the auth epoch (every session made before is invalid at once) and deletes those session rows.
+const END_ALL_SESSIONS: &str = "WITH a AS (UPDATE account SET auth_epoch = auth_epoch + 1 WHERE id = $1 RETURNING id) \
+     DELETE FROM session WHERE account_id IN (SELECT id FROM a)";
+
+/// New password; raises the auth epoch so every existing session ends.
+pub async fn set_password(pool: &PgPool, id: Uuid, password_hash: &str) -> Result<(), StoreError> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("UPDATE account SET password_hash = $2 WHERE id = $1")
+        .bind(id)
+        .bind(password_hash)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query(END_ALL_SESSIONS)
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+/// Ends every session of the account (the auth epoch no longer matches).
+pub async fn bump_epoch(pool: &PgPool, id: Uuid) -> Result<(), StoreError> {
+    sqlx::query(END_ALL_SESSIONS).bind(id).execute(pool).await?;
+    Ok(())
+}
+
+/// Removes every sign-in way besides the password (passkeys, linked providers, 2FA) from an account whose address was
+/// never confirmed: whoever registered it may not be the owner of the address who now claims it by a reset.
+pub async fn forget_unclaimed_sign_ins(pool: &PgPool, id: Uuid) -> Result<(), StoreError> {
+    let mut tx = pool.begin().await?;
+    for q in [
+        "DELETE FROM passkey WHERE account_id = $1",
+        "DELETE FROM account_identity WHERE account_id = $1",
+        "DELETE FROM account_totp WHERE account_id = $1",
+    ] {
+        sqlx::query(q).bind(id).execute(&mut *tx).await?;
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
+pub async fn mark_email_verified(pool: &PgPool, id: Uuid) -> Result<(), StoreError> {
+    sqlx::query(
+        "UPDATE account SET email_verified_at = COALESCE(email_verified_at, now()) WHERE id = $1",
+    )
+    .bind(id)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+// --- sessions ---
+
+#[derive(Debug, Clone)]
+pub struct NewSession {
+    pub token: String,
+    pub csrf_token: String,
+}
+
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct SessionRow {
+    pub id: Uuid,
+    pub account_id: Uuid,
+    pub csrf_token: String,
+    pub mfa_passed: bool,
+    pub reauth_fresh: bool,
+}
+
+/// A session waiting for the second factor is not "freshly confirmed" (`reauth_at` stays empty until [`pass_mfa`]).
+pub async fn create_session(
+    pool: &PgPool,
+    account: &Account,
+    mfa_passed: bool,
+    lifetime_days: u32,
+    ip: Option<std::net::IpAddr>,
+    user_agent: Option<&str>,
+) -> Result<NewSession, StoreError> {
+    let s = NewSession {
+        token: midgard_core::secret::random_token(),
+        csrf_token: midgard_core::secret::random_token(),
+    };
+    sqlx::query(
+        "INSERT INTO session (id, token_hash, account_id, auth_epoch, csrf_token, mfa_passed, reauth_at, expires_at, ip, user_agent) \
+         VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $6 THEN now() END, now() + make_interval(days => $7), $8::inet, $9)",
+    )
+    .bind(Uuid::now_v7())
+    .bind(token_hash(&s.token))
+    .bind(account.id)
+    .bind(account.auth_epoch)
+    .bind(&s.csrf_token)
+    .bind(mfa_passed)
+    .bind(lifetime_days as i32)
+    .bind(ip.map(|i| i.to_string()))
+    .bind(user_agent.map(|u| &u[..u.len().min(300)]))
+    .execute(pool)
+    .await?;
+    Ok(s)
+}
+
+/// A valid session: not expired, not idle too long, account active and the auth epoch unchanged.
+/// Refreshes `last_seen_at`.
+pub async fn session(
+    pool: &PgPool,
+    token: &str,
+    idle_days: u32,
+) -> Result<Option<SessionRow>, StoreError> {
+    Ok(sqlx::query_as(
+        "UPDATE session s SET last_seen_at = now() FROM account a \
+         WHERE s.token_hash = $1 AND a.id = s.account_id AND a.status = 'active' AND a.auth_epoch = s.auth_epoch \
+         AND s.expires_at > now() AND s.last_seen_at > now() - make_interval(days => $2) \
+         RETURNING s.id, s.account_id, s.csrf_token, s.mfa_passed, \
+         (s.reauth_at IS NOT NULL AND s.reauth_at > now() - interval '10 minutes') AS reauth_fresh",
+    )
+    .bind(token_hash(token))
+    .bind(idle_days as i32)
+    .fetch_optional(pool)
+    .await?)
+}
+
+pub async fn pass_mfa(pool: &PgPool, session_id: Uuid) -> Result<(), StoreError> {
+    sqlx::query("UPDATE session SET mfa_passed = true, reauth_at = now() WHERE id = $1")
+        .bind(session_id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+pub async fn mark_reauth(pool: &PgPool, session_id: Uuid) -> Result<(), StoreError> {
+    sqlx::query("UPDATE session SET reauth_at = now() WHERE id = $1")
+        .bind(session_id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+pub async fn delete_session(pool: &PgPool, token: &str) -> Result<(), StoreError> {
+    sqlx::query("DELETE FROM session WHERE token_hash = $1")
+        .bind(token_hash(token))
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+pub async fn delete_session_id(pool: &PgPool, id: Uuid) -> Result<(), StoreError> {
+    sqlx::query("DELETE FROM session WHERE id = $1")
+        .bind(id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+/// Ends every session of the account except `keep` (raise the epoch for a hard cut instead).
+pub async fn delete_other_sessions(
+    pool: &PgPool,
+    account_id: Uuid,
+    keep: Uuid,
+) -> Result<u64, StoreError> {
+    Ok(
+        sqlx::query("DELETE FROM session WHERE account_id = $1 AND id <> $2")
+            .bind(account_id)
+            .bind(keep)
+            .execute(pool)
+            .await?
+            .rows_affected(),
+    )
+}
+
+// --- second factor ---
+
+pub async fn totp_begin(
+    pool: &PgPool,
+    account_id: Uuid,
+    secret_enc: &[u8],
+) -> Result<(), StoreError> {
+    sqlx::query(
+        "INSERT INTO account_totp (account_id, secret_enc) VALUES ($1, $2) \
+         ON CONFLICT (account_id) DO UPDATE SET secret_enc = EXCLUDED.secret_enc, last_step = 0, recovery_hashes = '{}' \
+         WHERE account_totp.confirmed_at IS NULL",
+    )
+    .bind(account_id)
+    .bind(secret_enc)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct TotpRow {
+    pub secret_enc: Vec<u8>,
+    pub confirmed: bool,
+    pub last_step: i64,
+    pub recovery_hashes: Vec<String>,
+}
+
+pub async fn totp(pool: &PgPool, account_id: Uuid) -> Result<Option<TotpRow>, StoreError> {
+    Ok(sqlx::query_as(
+        "SELECT secret_enc, confirmed_at IS NOT NULL AS confirmed, last_step, recovery_hashes FROM account_totp WHERE account_id = $1",
+    )
+    .bind(account_id)
+    .fetch_optional(pool)
+    .await?)
+}
+
+/// Stores a used step; `false` if it was used before (conditional update: no replay, also under concurrency).
+pub async fn totp_use_step(pool: &PgPool, account_id: Uuid, step: i64) -> Result<bool, StoreError> {
+    Ok(sqlx::query(
+        "UPDATE account_totp SET last_step = $2 WHERE account_id = $1 AND last_step < $2",
+    )
+    .bind(account_id)
+    .bind(step)
+    .execute(pool)
+    .await?
+    .rows_affected()
+        == 1)
+}
+
+pub async fn totp_confirm(
+    pool: &PgPool,
+    account_id: Uuid,
+    recovery_hashes: &[String],
+) -> Result<(), StoreError> {
+    sqlx::query(
+        "UPDATE account_totp SET confirmed_at = now(), recovery_hashes = $2 WHERE account_id = $1",
+    )
+    .bind(account_id)
+    .bind(recovery_hashes)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// Consumes a recovery code hash (exact match); `false` if it is not there.
+pub async fn totp_use_recovery(
+    pool: &PgPool,
+    account_id: Uuid,
+    hash: &str,
+) -> Result<bool, StoreError> {
+    Ok(sqlx::query(
+        "UPDATE account_totp SET recovery_hashes = array_remove(recovery_hashes, $2) \
+         WHERE account_id = $1 AND $2 = ANY(recovery_hashes)",
+    )
+    .bind(account_id)
+    .bind(hash)
+    .execute(pool)
+    .await?
+    .rows_affected()
+        == 1)
+}
+
+/// Removes the second factor and ends all sessions.
+pub async fn totp_remove(pool: &PgPool, account_id: Uuid) -> Result<(), StoreError> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("DELETE FROM account_totp WHERE account_id = $1")
+        .bind(account_id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query(END_ALL_SESSIONS)
+        .bind(account_id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+// --- e-mail tokens ---
+
+pub async fn email_token(
+    pool: &PgPool,
+    account_id: Uuid,
+    purpose: &str,
+    hours: i32,
+) -> Result<String, StoreError> {
+    let token = midgard_core::secret::random_token();
+    sqlx::query(
+        "INSERT INTO email_token (token_hash, account_id, purpose, expires_at) VALUES ($1, $2, $3, now() + make_interval(hours => $4))",
+    )
+    .bind(token_hash(&token))
+    .bind(account_id)
+    .bind(purpose)
+    .bind(hours)
+    .execute(pool)
+    .await?;
+    Ok(token)
+}
+
+/// Uses a token once; returns its account.
+pub async fn use_email_token(
+    pool: &PgPool,
+    token: &str,
+    purpose: &str,
+) -> Result<Option<Uuid>, StoreError> {
+    Ok(sqlx::query_scalar(
+        "UPDATE email_token SET used_at = now() WHERE token_hash = $1 AND purpose = $2 AND used_at IS NULL AND expires_at > now() \
+         RETURNING account_id",
+    )
+    .bind(token_hash(token))
+    .bind(purpose)
+    .fetch_optional(pool)
+    .await?)
+}
+
+// --- game account links ---
+
+#[derive(Debug, Clone, sqlx::FromRow, serde::Serialize)]
+pub struct Link {
+    pub realm_id: String,
+    pub game_account_id: i32,
+    pub userid: String,
+    pub created_by_cp: bool,
+}
+
+/// Links of an account in every realm.
+pub async fn all_links(pool: &PgPool, account_id: Uuid) -> Result<Vec<Link>, StoreError> {
+    Ok(sqlx::query_as(
+        "SELECT realm_id, game_account_id, userid, created_by_cp FROM game_account_link \
+         WHERE account_id = $1 ORDER BY realm_id, linked_at",
+    )
+    .bind(account_id)
+    .fetch_all(pool)
+    .await?)
+}
+
+pub async fn links(
+    pool: &PgPool,
+    account_id: Uuid,
+    realm_id: &str,
+) -> Result<Vec<Link>, StoreError> {
+    Ok(sqlx::query_as(
+        "SELECT realm_id, game_account_id, userid, created_by_cp FROM game_account_link \
+         WHERE account_id = $1 AND realm_id = $2 ORDER BY linked_at",
+    )
+    .bind(account_id)
+    .bind(realm_id)
+    .fetch_all(pool)
+    .await?)
+}
+
+/// `false` if the game account is linked to a web account already.
+pub async fn add_link(
+    pool: &PgPool,
+    account_id: Uuid,
+    realm_id: &str,
+    game_account_id: i32,
+    userid: &str,
+    created_by_cp: bool,
+) -> Result<bool, StoreError> {
+    Ok(sqlx::query(
+        "INSERT INTO game_account_link (account_id, realm_id, game_account_id, userid, created_by_cp) \
+         VALUES ($1, $2, $3, $4, $5) ON CONFLICT (realm_id, game_account_id) DO NOTHING",
+    )
+    .bind(account_id)
+    .bind(realm_id)
+    .bind(game_account_id)
+    .bind(userid)
+    .bind(created_by_cp)
+    .execute(pool)
+    .await?
+    .rows_affected()
+        == 1)
+}
+
+pub async fn owns_game_account(
+    pool: &PgPool,
+    account_id: Uuid,
+    realm_id: &str,
+    game_account_id: i32,
+) -> Result<bool, StoreError> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM game_account_link WHERE account_id = $1 AND realm_id = $2 AND game_account_id = $3)",
+    )
+    .bind(account_id)
+    .bind(realm_id)
+    .bind(game_account_id)
+    .fetch_one(pool)
+    .await?)
+}
+
+// --- audit ---
+
+pub async fn audit(
+    pool: &PgPool,
+    actor: Option<Uuid>,
+    action: &str,
+    target: Option<&str>,
+    realm: Option<&str>,
+    ip: Option<std::net::IpAddr>,
+    details: serde_json::Value,
+) -> Result<(), StoreError> {
+    sqlx::query("INSERT INTO audit_log (actor_id, action, target, realm_id, ip, details) VALUES ($1, $2, $3, $4, $5::inet, $6)")
+        .bind(actor)
+        .bind(action)
+        .bind(target)
+        .bind(realm)
+        .bind(ip.map(|i| i.to_string()))
+        .bind(details)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+/// Records a second-factor attempt; returns its id and the attempts of the last 24 h including this one.
+pub async fn mfa_attempt(pool: &PgPool, account: Uuid) -> Result<(i64, i64), StoreError> {
+    let id: i64 =
+        sqlx::query_scalar("INSERT INTO mfa_attempt (account_id) VALUES ($1) RETURNING id")
+            .bind(account)
+            .fetch_one(pool)
+            .await?;
+    let n: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM mfa_attempt WHERE account_id = $1 AND at > now() - interval '24 hours'",
+    )
+    .bind(account)
+    .fetch_one(pool)
+    .await?;
+    sqlx::query("DELETE FROM mfa_attempt WHERE at < now() - interval '24 hours'")
+        .execute(pool)
+        .await?;
+    Ok((id, n))
+}
+
+/// A right code: its attempt does not count.
+pub async fn mfa_attempt_ok(pool: &PgPool, id: i64) -> Result<(), StoreError> {
+    sqlx::query("DELETE FROM mfa_attempt WHERE id = $1")
+        .bind(id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}

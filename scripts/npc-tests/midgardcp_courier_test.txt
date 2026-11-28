@@ -1,0 +1,18 @@
+//===== Test for midgardcp_courier.txt (loaded only by scripts/check-companion-npc.sh) =====
+//= Runs the courier's claim statements on the map server's own SQL connection and prints what
+//= ROW_COUNT() returns: the first UPDATE of an open row must report 1, the second 0.
+-	script	MidgardCP_CourierTest	-1,{
+OnInit:
+	query_sql("DELETE FROM `midgardcp_claim` WHERE `title` = 'mcp-npc-test'");
+	query_sql("INSERT INTO `midgardcp_claim` (`delivery_id`, `account_id`, `nameid`, `amount`, `title`) VALUES (UNHEX(REPEAT('ab', 16)), 2099999, 501, 3, 'mcp-npc-test')");
+	query_sql("SELECT MAX(`id`) FROM `midgardcp_claim` WHERE `title` = 'mcp-npc-test'", .@id);
+	for (.@round = 0; .@round < 2; .@round++) {
+		query_sql("UPDATE `midgardcp_claim` SET `state` = 'claimed', `claimed_char_id` = 150001, `claimed_at` = NOW() WHERE `id` = " + .@id + " AND `state` = 'open'");
+		query_sql("SELECT ROW_COUNT()", .@changed);
+		.@result[.@round] = .@changed;
+	}
+	query_sql("SELECT `state`, `claimed_char_id` FROM `midgardcp_claim` WHERE `id` = " + .@id, .@state$, .@char);
+	query_sql("DELETE FROM `midgardcp_claim` WHERE `title` = 'mcp-npc-test'");
+	debugmes "MIDGARDCP-COURIER-TEST first=" + .@result[0] + " second=" + .@result[1] + " state=" + .@state$ + " char=" + .@char;
+	end;
+}

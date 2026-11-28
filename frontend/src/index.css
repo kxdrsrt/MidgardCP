@@ -1,0 +1,261 @@
+@import "tailwindcss";
+@import "./theme/tokens.css";
+
+/* The nearest appearance wins: a `.light` box inside a dark page (the theme editor's preview) is light. */
+/* Cinzel (SIL OFL 1.1, public/fonts/Cinzel-OFL.txt): a Roman inscription face as in Ragnarok's own titles, for the
+   `cinzel` heading font of a theme. Declared always; the browser fetches it only when a theme uses it. */
+@font-face {
+  font-family: "Cinzel";
+  src: url("/fonts/cinzel.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+}
+
+@custom-variant dark (&:where(.dark, .dark *):not(:where(.dark .light, .dark .light *)));
+
+/* shadcn/ui variables are mapped onto MidgardCP's design tokens (docs/08 §3), so a theme only sets the tokens.
+   `.theme-scope` repeats the mapping for a subtree with its own tokens (the theme editor's preview). */
+:root,
+.theme-scope {
+  --background: var(--bg-canvas);
+  --foreground: var(--text-primary);
+  --card: var(--bg-surface);
+  --card-foreground: var(--text-primary);
+  --popover: var(--bg-surface-raised);
+  --popover-foreground: var(--text-primary);
+  --primary: var(--accent-primary);
+  --primary-foreground: var(--text-on-accent);
+  --secondary: var(--bg-surface-raised);
+  --secondary-foreground: var(--text-primary);
+  --muted: var(--bg-surface-raised);
+  --muted-foreground: var(--text-muted);
+  --accent: var(--bg-surface-raised);
+  --accent-foreground: var(--text-primary);
+  --destructive: var(--danger);
+  --border: var(--border-subtle);
+  --input: var(--border-strong);
+  --ring: var(--ring-color);
+  /* Heading fonts bring their own tracking (`--heading-tracking`, set by the theme): Cinzel needs air. */
+  --tracking-tight: calc(-0.025em + var(--heading-tracking, 0em));
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-accent-ink: var(--accent-ink);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-rank-gold: var(--rank-gold);
+  --color-rank-silver: var(--rank-silver);
+  --color-rank-bronze: var(--rank-bronze);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: var(--font-body);
+  --font-heading: var(--font-heading);
+  --font-mono: var(--font-mono);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: var(--font-body);
+  }
+  /* Tracking tightens and leading closes as type grows; body text stays at 0. */
+  h1, h2, h3 {
+    font-family: var(--font-heading);
+    text-wrap: balance;
+  }
+  h1 {
+    letter-spacing: calc(-0.022em + var(--heading-tracking, 0em));
+    line-height: 1.15;
+  }
+  h2, h3 {
+    letter-spacing: calc(-0.012em + var(--heading-tracking, 0em));
+    line-height: 1.25;
+  }
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Press state: instant feedback on pointer-down, released at the same speed. */
+  [data-slot="button"],
+  [data-slot="segment"] {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  [data-slot="button"]:not(:disabled):active,
+  [data-slot="segment"]:not(:disabled):active {
+    transform: scale(0.97);
+  }
+
+  /* Touch screens: 44 × 44 hit regions (HIG buttons.md), desktop keeps its denser sizes. */
+  @media (pointer: coarse) {
+    [data-slot="button"],
+    [data-slot="segment"],
+    [data-slot="input"],
+    select {
+      min-height: 2.75rem;
+    }
+    [data-slot="button"][data-size^="icon"] {
+      min-width: 2.75rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+    [data-slot="button"]:active,
+    [data-slot="segment"]:active {
+      transform: none !important;
+    }
+  }
+}
+
+@layer components {
+  /* Floating chrome: a translucent bar that content scrolls under; the edge appears only once something is
+     underneath (data-scrolled), instead of a permanent hard border. */
+  .material-bar {
+    background: color-mix(in oklab, var(--bg-canvas) 78%, transparent);
+    backdrop-filter: blur(20px) saturate(180%);
+    box-shadow: 0 1px 0 transparent;
+    transition: box-shadow 200ms ease-out;
+  }
+  .material-bar[data-scrolled] {
+    box-shadow:
+      0 1px 0 var(--border-subtle),
+      0 8px 24px -12px oklch(0 0 0 / 0.35);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .material-bar {
+      background: var(--bg-canvas);
+      backdrop-filter: none;
+    }
+  }
+  @media (prefers-contrast: more) {
+    .material-bar {
+      background: var(--bg-canvas);
+      box-shadow: 0 1px 0 var(--border-strong);
+    }
+  }
+
+  /* Horizontal scrollers fade out only at the edge that has more content (useEdgeFade sets the attributes). */
+  .edge-fade {
+    --fade-start: 0px;
+    --fade-end: 0px;
+    mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+    scrollbar-width: none;
+  }
+  .edge-fade::-webkit-scrollbar {
+    display: none;
+  }
+  .edge-fade[data-more-start] {
+    --fade-start: 1.5rem;
+  }
+  .edge-fade[data-more-end] {
+    --fade-end: 1.5rem;
+  }
+
+  /* Client text colours (`^RRGGBB`) were picked for a white tooltip: keep the hue, pull towards the text colour
+     for contrast. Dark surfaces need a lighter mix than light ones. */
+  .ro-color {
+    color: color-mix(in oklab, var(--rc) 75%, var(--text-primary));
+  }
+  .dark .ro-color {
+    color: color-mix(in oklab, var(--rc) 50%, white);
+  }
+
+  /* Server-rendered Markdown (news, pages): a calm reading measure, tight headings, links in the accent ink. */
+  .article {
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+  }
+  .article > * + * {
+    margin-top: 0.9em;
+  }
+  .article :is(h1, h2, h3, h4) {
+    margin-top: 1.4em;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+  .article h1 { font-size: 1.5rem; }
+  .article h2 { font-size: 1.25rem; }
+  .article h3 { font-size: 1.1rem; }
+  .article a {
+    color: var(--accent-ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .article :is(ul, ol) {
+    padding-left: 1.4em;
+  }
+  .article ul { list-style: disc; }
+  .article ol { list-style: decimal; }
+  .article li + li { margin-top: 0.25em; }
+  .article blockquote {
+    border-left: 3px solid var(--border-strong);
+    padding-left: 1em;
+    color: var(--text-secondary);
+  }
+  .article :is(code, pre) {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+    background: var(--bg-surface-raised);
+    border-radius: calc(var(--radius) * 0.5);
+  }
+  .article code { padding: 0.1em 0.35em; }
+  .article pre { padding: 0.8em 1em; overflow-x: auto; }
+  .article pre code { padding: 0; background: none; }
+  .article img { max-width: 100%; height: auto; border-radius: var(--radius); }
+  .article table { display: block; overflow-x: auto; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .article :is(th, td) { border: 1px solid var(--border-subtle); padding: 0.4em 0.7em; text-align: left; }
+  .article th { font-weight: 600; background: var(--bg-surface-raised); }
+  .article hr { border-color: var(--border-subtle); }
+
+  /* Placeholders appear only if loading takes longer than a blink, so fast loads don't flash. */
+  .placeholder-delay {
+    animation: placeholder-in 200ms ease-out 150ms both;
+  }
+  @keyframes placeholder-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* A claimed day's check mark: grows in once, no overshoot (it follows a tap, not a fling). */
+  @keyframes stamp-in {
+    from {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+  }
+}

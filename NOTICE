@@ -1,0 +1,14 @@
+MidgardCP
+Lizenz: MIT OR Apache-2.0 (siehe LICENSE-MIT, LICENSE-APACHE).
+
+Ragnarok Online ist eine Marke von Gravity Co., Ltd. MidgardCP enthaelt keine
+Spieldaten; Betreiber importieren Bilder und Texte aus ihrem eigenen Client.
+
+Ideen und Vergleich (kein uebernommener Code)
+  FluxCP (rathena/FluxCP, LGPL-3.0), go-racp (GPL-3.0), AetherCP – siehe
+  docs/12-landscape.md.
+
+Geplant (Namensnennung, sobald Code uebernommen oder portiert wird)
+  zrenderer von zhad3 (MIT) – Referenz fuer die Aufloesung der Charakter-Sprites.
+  RustyGRF (MIT OR Apache-2.0) – optionale Abhaengigkeit; Teile davon sind von
+  GRF Editor/ActEditor von Tokeiburu abgeleitet (mit Erlaubnis).

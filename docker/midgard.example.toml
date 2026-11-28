@@ -1,0 +1,130 @@
+# MidgardCP configuration for docker-compose.yml. Copy to midgard.toml next to the compose file.
+# Secrets never stand here: every *_env names an environment variable of the container (see the compose file).
+# Reference: docs/09-deployment.md (German), README.md.
+
+[server]
+public_url = "https://cp.example.org"        # exactly what players type; cookies are __Host- and Secure on https
+# bind and data_dir are set by the image (0.0.0.0:8080, /data)
+# asset_upload_mb = 2048                     # largest client asset ZIP staff may upload
+
+[database]
+url = "postgres://midgard@postgres:5432/midgard_cp"
+password_env = "PG_PASSWORD"
+
+[security]
+secret_key_env = "MIDGARD_SECRET_KEY"        # openssl rand -base64 32; keep it: it seals TOTP secrets
+trusted_proxies = ["172.16.0.0/12", "10.0.0.0/8"]   # your reverse proxy; Easypanel/Traefik: 10.0.0.0/8
+require_2fa_for_admins = true
+open_registration = true
+
+[mail]
+smtp_url = "smtp://cp@mail.example.org:587?tls=required"  # STARTTLS; smtps://…:465 for TLS; plain smtp:// is unencrypted
+# Resend: smtp_url = "smtp://resend@smtp.resend.com:587?tls=required", SMTP_PASSWORD = the API key
+smtp_password_env = "SMTP_PASSWORD"
+from = "My Server <noreply@example.org>"
+# log_only = true                            # no SMTP: mails (also reset links) only in the log
+
+# Sign in with other accounts (optional; each block turns one button on). In every provider's console the redirect
+# URL is {public_url}/oauth/<name>/callback, e.g. https://cp.example.org/oauth/discord/callback.
+# [oauth.discord]                            # discord.com/developers/applications → OAuth2
+# client_id = "123456789012345678"
+# client_secret_env = "DISCORD_CLIENT_SECRET"
+# guild_id = "123456789012345678"            # optional: only members of this Discord server may sign in
+#
+# [oauth.google]                             # console.cloud.google.com → APIs & Services → Credentials → OAuth client (Web)
+# client_id = "….apps.googleusercontent.com"
+# client_secret_env = "GOOGLE_CLIENT_SECRET"
+#
+# [oauth.apple]                              # developer.apple.com (paid account): Services ID + key with "Sign in with Apple"
+# client_id = "org.example.cp"               # the Services ID; https only (Apple posts the answer back)
+# team_id = "ABCDE12345"
+# key_id = "XYZ987WVUT"
+# private_key_file = "/run/secrets/apple_signin.p8"
+#
+# [oauth.steam]                              # Steam OpenID needs no app; the key only adds the Steam name
+# api_key_env = "STEAM_API_KEY"              # optional, steamcommunity.com/dev/apikey
+
+# Donations for credits (module donations). Stripe dashboard → Developers → Webhooks: endpoint
+# {public_url}/hooks/stripe with the events listed under Staff → Donations; packages are set there too.
+# [donations.stripe]
+# secret_key_env = "STRIPE_SECRET_KEY"       # sk_live_… (or a restricted key: Checkout Sessions write, Charges/Disputes read)
+# webhook_secret_env = "STRIPE_WEBHOOK_SECRET"  # whsec_… of that endpoint
+#
+# [donations.paypal]                         # developer.paypal.com → Apps & Credentials → REST app (Live)
+# client_id = "AX…"
+# client_secret_env = "PAYPAL_CLIENT_SECRET"
+# webhook_id = "8PT…"                        # the app's webhook for {public_url}/hooks/paypal (events: Staff → Donations)
+# sandbox = false                            # true: api-m.sandbox.paypal.com with sandbox accounts
+#
+# [donations.btcpay]                         # your BTCPay Server (Bitcoin/Lightning, no middleman)
+# url = "https://pay.example.org"
+# store_id = "6HSH…"                         # Store → Settings → General
+# api_key_env = "BTCPAY_API_KEY"             # Account → API keys: cancreateinvoice + canviewinvoices for this store
+# webhook_secret_env = "BTCPAY_WEBHOOK_SECRET"  # Store → Settings → Webhooks → {public_url}/hooks/btcpay
+#
+# [donations.nowpayments]                    # nowpayments.io (many coins, hosted checkout)
+# api_key_env = "NOWPAYMENTS_API_KEY"        # Dashboard → Settings → Payments → API keys
+# ipn_secret_env = "NOWPAYMENTS_IPN_SECRET"  # Dashboard → Settings → Payments → Instant payment notifications
+# sandbox = false                            # true: api-sandbox.nowpayments.io
+#
+# [donations.discord]                        # Discord role for donors (tiers: Staff → Donations)
+# guild_id = "1234567890"                    # your Discord server
+# bot_token_env = "DISCORD_BOT_TOKEN"        # bot with "Manage Roles"; its role above the donor roles
+
+# One block per rAthena server. The users come from companion/sql/grants.sql (in the image at
+# /usr/share/midgardcp/companion). The database host must be reachable from this container, e.g. through the
+# external network "midgard-realms" (docs/09-deployment.md §3).
+[[realm]]
+id = "main"
+name = "My Server"
+packetver = 20180620
+delivery = "claim"                           # "rodex" (mail in game), "claim" (courier NPC) or "none"
+db = { url = "mysql://midgard_ro@rathena-db:3306/ragnarok", password_env = "REALM_MAIN_RO_PASSWORD", write_url = "mysql://midgard_rw@rathena-db:3306/ragnarok", write_password_env = "REALM_MAIN_RW_PASSWORD" }
+# rAthena's db/ and conf/: a mounted directory, or a git repository (private: token_env with a read-only token)
+data = { source = "git", url = "https://github.com/rathena/rathena", branch = "master" }
+# Status page: the servers as players reach them (TCP check every 30 s); leave out to show only the online count.
+status = { login = "203.0.113.5:6900", char = "203.0.113.5:6121", map = "203.0.113.5:5121" }
+# Time zone of the game server (WoE times are its local time); default UTC.
+# timezone = "Europe/Berlin"
+
+# Public pages (defaults shown).
+# [public]
+# ranking_top = 100                  # entries per ranking, up to 1000
+# ranking_refresh_minutes = 5
+# zeny_ranking = true
+# pvp_kills_var = "PvPKills"         # written by companion/npc/midgardcp_pvp.txt
+# pvp_deaths_var = "PvPDeaths"
+# status_interval_seconds = 30
+# who_is_online = true
+# launcher_frame_ancestors = []              # more pages that may frame /launcher (the patcher window is always allowed)
+# embed_origins = []                          # sites that may frame /embed/* and read the public API from the browser
+#                                             # (CORS); empty = every site. Example: ["https://example.org"]
+# database = true                     # item and monster pages
+# market = true                       # search in open vending shops and buying stores
+
+# Client pictures and item texts straight from a client folder on the server (otherwise: upload a ZIP on the staff
+# page "Client assets"). Mount it read-only (docker-compose.yml) and name the itemInfo files, the one that wins first.
+# [assets]
+# client_dir = "/data/client"
+# item_info = ["System/iteminfo_import.lua", "System/itemInfo_kro.lub"]
+# encoding = "euc-kr"                        # names and descriptions that are not UTF-8 (bRO/iRO: windows-1252)
+# auto_import = true                         # import again when DATA.INI, a GRF or itemInfo changes (every 10 min)
+
+# Character pictures (paperdoll) from the optional zrenderer service in docker-compose.yml (profile "preview").
+# [preview]
+# zrenderer_url = "http://zrenderer:11011"
+# token_env = "ZRENDERER_TOKEN"
+
+# Optional modules, all off by default. Staff can switch them under Staff → Website → Modules; that wins over this.
+# [features]
+# attendance = true                          # daily login reward (Staff → Modules); item days need a realm with
+#                                            # delivery = "rodex" or "claim" (courier NPC), otherwise use points
+# vote = true                                # vote for points; toplists and callback URLs under Staff → Modules
+# tickets = true                             # support tickets (Staff → Tickets, permission tickets.manage)
+# discord = true                             # Discord webhooks for a staff channel (Staff → Modules)
+# seasons = true                             # season rankings with rewards (Staff → Seasons)
+# shop = true                                # item shop for web currencies, cosmetics only by default (Staff → Shop)
+# donations = true                           # donations for credits (needs at least one [donations.*] provider)
+# launcher = true                            # /launcher?realm=…&lang=de|en for OpenThorPatcher's news_url
+# odinguard = true                           # Staff → Anti-Cheat on realms with OdinGuard's og_* tables
+# widgets = true                             # /embed/status|news|rankings for other websites, CORS on the public API

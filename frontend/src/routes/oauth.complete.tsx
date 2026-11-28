@@ -1,0 +1,108 @@
+import { useQuery } from '@tanstack/react-query'
+import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
+import { LogIn, MailCheck, UserPlus } from 'lucide-react'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Field, FormError, Notice, Page } from '@/components/form'
+import { ProviderIcon } from '@/components/provider-buttons'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { api, post } from '@/lib/api'
+import { providerName } from '@/lib/auth'
+import { type Schemas, type SessionView, useSetSession } from '@/lib/session'
+
+export const Route = createFileRoute('/oauth/complete')({ component: Complete })
+
+/**
+ * Sign-up through a provider that shares no e-mail address (Steam): the address is asked for here, and the account
+ * (with the provider linked) is made once the link or code from the mail confirms it.
+ */
+function Complete() {
+  const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
+  const setSession = useSetSession()
+  const pending = useQuery({
+    queryKey: ['oauth-pending'],
+    queryFn: () => api<Schemas['PendingView']>('/auth/oauth/pending'),
+    retry: false,
+  })
+  const [email, setEmail] = useState('')
+  const [name, setName] = useState<string | null>(null)
+  const [sent, setSent] = useState(false)
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  const provider = providerName(pending.data?.provider ?? '')
+
+  async function run(action: () => Promise<void>) {
+    setBusy(true)
+    setError(null)
+    try {
+      await action()
+    } catch (err) {
+      setError(err)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault()
+    void run(async () => {
+      await post('/auth/oauth/complete', { email, display_name: name ?? pending.data?.name ?? '', locale: i18n.language })
+      setSent(true)
+    })
+  }
+
+  function confirmCode(e: React.FormEvent) {
+    e.preventDefault()
+    void run(async () => {
+      const s = await post<SessionView>('/auth/login-code', { email, code })
+      setSession(s)
+      if (s.authenticated) await navigate({ to: '/me', replace: true })
+    })
+  }
+
+  if (pending.isPending) return <p className="text-center text-muted-foreground">{t('common.loading')}</p>
+  if (pending.isError && !sent) {
+    return (
+      <Page title={t('auth.completeTitle')} narrow>
+        <Notice>{t('auth.completeExpired')}</Notice>
+        <Link to="/login" className="text-sm underline-offset-4 hover:underline">{t('nav.signIn')}</Link>
+      </Page>
+    )
+  }
+  return (
+    <Page title={t('auth.completeTitle')} narrow>
+      <Card>
+        <CardContent>
+          {sent ? (
+            <form onSubmit={confirmCode} className="grid gap-4">
+              <div className="flex gap-3" role="status">
+                <MailCheck className="mt-0.5 size-5 shrink-0 text-accent-ink" aria-hidden="true" />
+                <div className="grid gap-1">
+                  <p className="font-medium">{t('auth.checkInbox')}</p>
+                  <p className="text-sm text-muted-foreground">{t('auth.completeSent', { email })}</p>
+                </div>
+              </div>
+              <Field id="code" label={t('auth.mailCode')} value={code} onChange={setCode} autoComplete="one-time-code" inputMode="numeric" />
+              <FormError error={error} />
+              <Button type="submit" disabled={busy}><LogIn /> {t('auth.createWithCode')}</Button>
+            </form>
+          ) : (
+            <form onSubmit={submit} className="grid gap-4">
+              <div className="flex items-start gap-3">
+                <ProviderIcon provider={pending.data?.provider ?? ''} className="mt-0.5 size-5 shrink-0" />
+                <p className="text-sm text-muted-foreground">{t('auth.completeLead', { provider })}</p>
+              </div>
+              <Field id="email" label={t('auth.email')} type="email" value={email} onChange={setEmail} autoComplete="email" />
+              <Field id="name" label={t('auth.displayName')} value={name ?? pending.data?.name ?? ''} onChange={setName} autoComplete="nickname" />
+              <FormError error={error} />
+              <Button type="submit" disabled={busy}><UserPlus /> {t('auth.registerButton')}</Button>
+            </form>
+          )}
+        </CardContent>
+      </Card>
+    </Page>
+  )
+}

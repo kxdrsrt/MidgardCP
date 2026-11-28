@@ -1,0 +1,41 @@
+# Local development against docker/docker-compose.dev.yml. Never use these passwords anywhere else.
+[server]
+bind = "127.0.0.1:8080"
+public_url = "http://127.0.0.1:8080"
+
+[database]
+url = "postgres://midgard:midgard-dev@127.0.0.1:55432/midgard_cp"
+
+[[realm]]
+id = "hr"
+name = "Dev HR (pre-renewal)"
+timezone = "Europe/Berlin"
+packetver = 20180620
+delivery = "claim"
+db = { url = "mysql://midgard_ro:ro-dev@127.0.0.1:53306/ragnarok_hr", write_url = "mysql://midgard_rw:rw-dev@127.0.0.1:53306/ragnarok_hr" }
+data = { source = "dir", path = "../xAthena-HR" }
+
+[[realm]]
+id = "mlr"
+name = "Dev M-LR (pre-renewal)"
+packetver = 20180620
+delivery = "claim"   # M-LR has feature.rodex: off
+db = { url = "mysql://midgard_ro:ro-dev@127.0.0.1:53306/ragnarok_mlr", write_url = "mysql://midgard_rw:rw-dev@127.0.0.1:53306/ragnarok_mlr" }
+data = { source = "dir", path = "../xAthena-M-LR" }
+
+[[realm]]
+id = "down"
+name = "A realm that is not running"
+db = { url = "mysql://midgard_ro:x@127.0.0.1:9/none" }
+
+[security]
+# Development only. Production: secret_key_env = "MIDGARD_SECRET_KEY" (openssl rand -base64 32)
+secret_key = "ZGV2LW9ubHktc2VjcmV0LWtleS0zMi1ieXRlcyEhISE="
+require_2fa_for_admins = false
+
+[mail]
+smtp_url = "smtp://127.0.0.1:51025"
+from = "MidgardCP Dev <noreply@midgard.test>"
+
+[features]
+attendance = true

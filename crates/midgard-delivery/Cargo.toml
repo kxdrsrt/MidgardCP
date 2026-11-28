@@ -1,0 +1,25 @@
+[package]
+name = "midgard-delivery"
+description = "Web inbox to game: claim, write, reconcile, track and recall deliveries"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+midgard-store.workspace = true
+midgard-rathena.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
+rand.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,69 @@
+[package]
+name = "midgard-server"
+description = "MidgardCP: web control panel for rAthena (binary `midgardcp`)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "midgardcp"
+path = "src/main.rs"
+
+[dependencies]
+midgard-core.workspace = true
+midgard-store.workspace = true
+midgard-rathena.workspace = true
+midgard-yaml.workspace = true
+midgard-assets.workspace = true
+midgard-delivery.workspace = true
+anyhow.workspace = true
+base64.workspace = true
+blake2.workspace = true
+rand.workspace = true
+axum.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+sqlx.workspace = true
+tokio.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+axum-extra = { version = "0.12", features = ["cookie"] }
+governor = "0.10"
+subtle = "2"
+serde_urlencoded = "0.7"
+p256 = { version = "0.14", features = ["ecdsa", "pkcs8", "pem"] }
+sha2 = "0.11"
+uuid = { workspace = true }
+time = { version = "0.3", features = ["formatting", "macros", "parsing"] }
+url = "2"
+lettre = { version = "0.11.24", default-features = false, features = ["builder", "smtp-transport", "tokio1-rustls-tls"] }
+rust-embed = { version = "8.14.0", features = ["mime-guess"] }
+utoipa = "6"
+utoipa-axum = "0.3"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"] }
+pulldown-cmark-escape = "0.11"
+http-body-util = "0.1"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
+jiff = { version = "1.0.3", default-features = false, features = ["std", "tzdb-bundle-always"] }
+zip = { version = "9.8.2", default-features = false, features = ["deflate-flate2"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "form", "query", "rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+# Passkey signatures (ES256, EdDSA, RS256); already in the tree through rustls.
+ring = "0.17"
+thiserror = "2"
+hmac = "0.13"
+hex.workspace = true
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+tempfile = "3"
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,49 @@
+# Changelog
+
+All notable changes to MidgardCP are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
+and the project uses [Semantic Versioning](https://semver.org/). Before 1.0, a minor version (0.x) may contain breaking
+changes; they are always listed under **Breaking**.
+
+## [Unreleased]
+
+## [0.1.0] - 2026-11-28
+
+First public release.
+
+### Added
+
+- **Core:** single binary (Axum, SQLx, Tokio) serving the API and the embedded React app; own PostgreSQL database,
+  any number of rAthena realms (MariaDB/MySQL) with schema detection and separate read/write users; rAthena YAML
+  (items, monsters, drops, imports) read directly with per-realm rates; one-time setup token; internal scheduler.
+- **Accounts:** web accounts with e-mail/password (Argon2id), magic link and e-mail code, Discord (optional guild
+  membership), Google, Apple and Steam sign-in, TOTP 2FA with recovery codes, passkeys (WebAuthn); several game
+  accounts per realm; sessions, CSRF tokens, re-authentication, rate limits, audit log, data export and account deletion.
+- **Player hub:** characters with equipment, guild and privacy toggles; self-service (reset position and look, swap
+  slots); character pictures in 8 directions and 3 poses through an optional zrenderer sidecar; rankings, who is
+  online, WoE castles, server status with history; item and monster database; vending and buying store search;
+  public profiles.
+- **Web inbox:** dupe-safe delivery by RODEX or a courier NPC with outbox, ledger and receipts (chaos-tested against
+  the real rAthena schema).
+- **Optional modules** (off by default): attendance, vote for points, seasons, support tickets with screenshots,
+  item shop with a multi-item dressing room, donations (Stripe, PayPal, BTCPay, NOWPayments) with Discord donor roles,
+  Discord webhooks, launcher page for game patchers, OdinGuard anti-cheat, widgets for other websites with CORS for
+  the public API.
+- **Staff:** accounts, game accounts, bans, IP bans, roles and permissions, rAthena log viewer, item sending, news,
+  pages, downloads, theme editor, client asset import (client folder or ZIP), FluxCP import (news, pages, credits),
+  API keys with scopes, MCP server for AI assistants.
+- **Operations:** Dockerfile, Docker Compose and Easypanel files, multi-arch image on GHCR with SBOM, provenance and
+  cosign signature, CI with the full test suite and a browser end-to-end test against a real rAthena login server.
+
+### Security
+
+Fixed during the release review (details in `docs/04-security.md`):
+
+- API keys can no longer do more than the staff member who created them: scopes need the matching permission, the
+  creator must still be active and hold it, and bans through a key never reach accounts of equal or higher rank.
+- Second-factor codes have a per-account daily limit (20 wrong codes in 24 h) on top of the per-IP limit.
+- Accounts with an unconfirmed e-mail address cannot add 2FA, passkeys or linked providers, and a password reset of
+  such an account removes any that exist (pre-account takeover).
+- The optional zrenderer service is pinned by digest and runs without root on its own internal network.
+
+[Unreleased]: https://github.com/kxdrsrt/MidgardCP/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/kxdrsrt/MidgardCP/releases/tag/v0.1.0

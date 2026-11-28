@@ -1,0 +1,41 @@
+//===== MidgardCP: PvP kills and deaths ======================================
+//= rAthena stores no PvP kills. This script counts them into two permanent
+//= character variables that MidgardCP's PvP ranking reads (config:
+//= public.pvp_kills_var / public.pvp_deaths_var, defaults below).
+//=
+//= Counted: one player kills another on a PvP or GvG map (WoE castles,
+//= training-edition castles included; battlegrounds not).
+//= Not counted: both characters on the same IP (feeding with a second
+//= client), and the same killer/victim pair again within .cooldown seconds.
+//=
+//= Install: copy to npc/custom/ and add to npc/scripts_custom.conf:
+//=   npc: npc/custom/midgardcp_pvp.txt
+//= then @reloadscript (or restart the map server).
+//= License: MIT OR Apache-2.0 (MidgardCP).
+//============================================================================
+-	script	MidgardCP_PvP	-1,{
+OnInit:
+	.cooldown = 300;
+	end;
+
+OnPCKillEvent:
+	.@map$ = strcharinfo(3);
+	if (!getmapflag(.@map$, MF_PVP) && !getmapflag(.@map$, MF_GVG) && !getmapflag(.@map$, MF_GVG_CASTLE)
+		&& !getmapflag(.@map$, MF_GVG_TE) && !getmapflag(.@map$, MF_GVG_TE_CASTLE))
+		end;
+	.@victim_aid = killedrid;
+	if (.@victim_aid == getcharid(3) || !isloggedin(.@victim_aid))
+		end;
+	if (getcharip() == getcharip(.@victim_aid))
+		end;
+	.@victim_cid = getcharid(0, rid2name(.@victim_aid));
+	if (.@victim_cid <= 0)
+		end;
+	.@now = gettimetick(2);
+	if (getd("@midgardcp_pvp_" + .@victim_cid) + .cooldown > .@now)
+		end;
+	setd "@midgardcp_pvp_" + .@victim_cid, .@now;
+	PvPKills = PvPKills + 1;
+	set PvPDeaths, getvar(PvPDeaths, .@victim_cid) + 1, .@victim_cid;
+	end;
+}

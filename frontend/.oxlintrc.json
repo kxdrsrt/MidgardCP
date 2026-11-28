@@ -1,0 +1,9 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "overrides": [
+    {
+      "files": ["src/routes/**/*.tsx", "src/components/ui/**/*.tsx"],
+      "rules": { "react/only-export-components": "off" }
+    }
+  ]
+}

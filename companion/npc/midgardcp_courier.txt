@@ -1,0 +1,72 @@
+//===== MidgardCP: Midgard Courier ===========================================
+//= Hands out web inbox deliveries on realms that use delivery = "claim"
+//= (no RODEX). MidgardCP writes one row per item stack into
+//= `midgardcp_claim` (companion/sql/midgardcp_tables.sql); this NPC gives
+//= them to the character that talks to it.
+//=
+//= At most once: each row is marked claimed with a conditional UPDATE and
+//= handed out only if that UPDATE changed exactly one row (ROW_COUNT() on the
+//= script's own SQL connection). A second click, a second character of the
+//= same account or a second map server can never get the same row again.
+//= Like collecting a RODEX attachment, a map server crash between the mark
+//= and the next save loses the item; the row keeps claimed_at and the
+//= character for the admin.
+//=
+//= Install: copy to npc/custom/ and add to npc/scripts_custom.conf:
+//=   npc: npc/custom/midgardcp_courier.txt
+//= Move or duplicate the NPC to the town you like (duplicate(...) below).
+//= License: MIT OR Apache-2.0 (MidgardCP).
+//============================================================================
+prontera,156,191,4	script	Midgard Courier#mcp	4_M_01,{
+	.@aid = getcharid(3);
+	.@n = query_sql("SELECT `id`, `kind`, `nameid`, `amount`, `refine`, `identify`, `card0`, `card1`, `card2`, `card3`, `bound`, `title` FROM `midgardcp_claim` WHERE `account_id` = " + .@aid + " AND `state` = 'open' ORDER BY `id` LIMIT 100",
+		.@id, .@kind$, .@nameid, .@amount, .@refine, .@identify, .@c0, .@c1, .@c2, .@c3, .@bound, .@title$);
+	mes "[Midgard Courier]";
+	if (.@n == 0) {
+		mes "No deliveries for your account.";
+		mes "Rewards from the web inbox arrive here once you send them to this realm.";
+		close;
+	}
+	mes "I have " + .@n + " deliveries for you:";
+	for (.@i = 0; .@i < .@n && .@i < 8; .@i++) {
+		if (.@kind$[.@i] == "cash")
+			mes "- " + .@amount[.@i] + " Cash Points";
+		else
+			mes "- " + .@amount[.@i] + "x " + (.@refine[.@i] ? "+" + .@refine[.@i] + " " : "") + getitemname(.@nameid[.@i]);
+	}
+	if (.@n > 8)
+		mes "... and " + (.@n - 8) + " more.";
+	next;
+	if (select("Collect them:Not now") == 2)
+		close;
+	.@got = 0;
+	for (.@i = 0; .@i < .@n; .@i++) {
+		if (.@kind$[.@i] == "item" && !checkweight(.@nameid[.@i], .@amount[.@i])) {
+			mes "[Midgard Courier]";
+			mes "Your bag is full or too heavy for the next one. Make room and come back.";
+			break;
+		}
+		query_sql("UPDATE `midgardcp_claim` SET `state` = 'claimed', `claimed_char_id` = " + getcharid(0) + ", `claimed_at` = NOW() WHERE `id` = " + .@id[.@i] + " AND `state` = 'open'");
+		query_sql("SELECT ROW_COUNT()", .@changed);
+		if (.@changed != 1)
+			continue; // taken by another character, or recalled by the web inbox
+		if (.@kind$[.@i] == "cash")
+			#CASHPOINTS += .@amount[.@i];
+		else if (.@bound[.@i])
+			getitembound2 .@nameid[.@i], .@amount[.@i], .@identify[.@i], .@refine[.@i], 0, .@c0[.@i], .@c1[.@i], .@c2[.@i], .@c3[.@i], .@bound[.@i];
+		else
+			getitem2 .@nameid[.@i], .@amount[.@i], .@identify[.@i], .@refine[.@i], 0, .@c0[.@i], .@c1[.@i], .@c2[.@i], .@c3[.@i];
+		.@got++;
+	}
+	if (.@got) {
+		mes "[Midgard Courier]";
+		mes "Here you are: " + .@got + " deliveries.";
+	}
+	close;
+
+OnPCLoginEvent:
+	query_sql("SELECT COUNT(*) FROM `midgardcp_claim` WHERE `account_id` = " + getcharid(3) + " AND `state` = 'open'", .@open);
+	if (.@open)
+		dispbottom "Midgard Courier: " + .@open + " deliveries are waiting for you in Prontera.";
+	end;
+}

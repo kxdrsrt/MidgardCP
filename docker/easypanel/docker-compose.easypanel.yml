@@ -1,0 +1,98 @@
+# MidgardCP as an Easypanel Compose service (docs/09-deployment.md §3).
+# Source: Git, build path /docker/easypanel, compose file docker-compose.easypanel.yml; Easypanel copies .env.example
+# into the environment editor. Domain: service "midgardcp", port 8080. No published ports.
+# Needs Docker Compose >= 2.23.1 (configs with inline content) and, once on the host:
+#   docker network create midgard-realms
+services:
+  midgardcp:
+    build:
+      context: ../..
+      dockerfile: docker/Dockerfile
+    # Ready-made image instead of building on the game server: MIDGARD_IMAGE=ghcr.io/kxdrsrt/midgardcp:0.1 (docs/09 §1a).
+    image: ${MIDGARD_IMAGE:-midgardcp:local}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      MIDGARD_CONFIG: /etc/midgardcp/midgard.toml
+      MIDGARD_SECRET_KEY: ${MIDGARD_SECRET_KEY:?set MIDGARD_SECRET_KEY}
+      PG_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      REALM1_RO_PASSWORD: ${REALM1_RO_PASSWORD:-}
+      REALM1_RW_PASSWORD: ${REALM1_RW_PASSWORD:-}
+      REALM1_GIT_TOKEN: ${REALM1_GIT_TOKEN:-}
+      REALM2_RO_PASSWORD: ${REALM2_RO_PASSWORD:-}
+      REALM2_RW_PASSWORD: ${REALM2_RW_PASSWORD:-}
+      REALM2_GIT_TOKEN: ${REALM2_GIT_TOKEN:-}
+    configs:
+      - source: midgard_toml
+        target: /etc/midgardcp/midgard.toml
+    volumes:
+      - data:/data
+    networks: [default, realms]
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: midgard
+      POSTGRES_DB: midgard_cp
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U midgard -d midgard_cp"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+configs:
+  # The configuration lives here so that everything is set in Easypanel; passwords stay in the environment.
+  midgard_toml:
+    content: |
+      [server]
+      public_url = "${PUBLIC_URL:?set PUBLIC_URL}"
+
+      [database]
+      url = "postgres://midgard@postgres:5432/midgard_cp"
+      password_env = "PG_PASSWORD"
+
+      [security]
+      secret_key_env = "MIDGARD_SECRET_KEY"
+      trusted_proxies = ["10.0.0.0/8"]
+      require_2fa_for_admins = true
+      open_registration = ${OPEN_REGISTRATION:-true}
+
+      [mail]
+      smtp_url = "${SMTP_URL:?set SMTP_URL}"
+      smtp_password_env = "SMTP_PASSWORD"
+      from = "${MAIL_FROM:?set MAIL_FROM}"
+
+      [[realm]]
+      id = "${REALM1_ID:-main}"
+      name = "${REALM1_NAME:-Main}"
+      packetver = ${REALM1_PACKETVER:-20180620}
+      delivery = "${REALM1_DELIVERY:-claim}"
+      db = { url = "mysql://midgard_ro@${REALM1_DB_HOST:?set REALM1_DB_HOST}:3306/${REALM1_DB_NAME:-ragnarok}", password_env = "REALM1_RO_PASSWORD", write_url = "mysql://midgard_rw@${REALM1_DB_HOST}:3306/${REALM1_DB_NAME:-ragnarok}", write_password_env = "REALM1_RW_PASSWORD" }
+      data = { source = "git", url = "${REALM1_GIT_URL:-https://github.com/rathena/rathena}", branch = "${REALM1_GIT_BRANCH:-master}", token_env = "REALM1_GIT_TOKEN" }
+      status = { login = "${REALM1_STATUS_LOGIN:-}", char = "${REALM1_STATUS_CHAR:-}", map = "${REALM1_STATUS_MAP:-}" }
+
+      [[realm]]
+      id = "${REALM2_ID:-second}"
+      name = "${REALM2_NAME:-Second}"
+      enabled = ${REALM2_ENABLED:-false}
+      packetver = ${REALM2_PACKETVER:-20180620}
+      delivery = "${REALM2_DELIVERY:-claim}"
+      db = { url = "mysql://midgard_ro@${REALM2_DB_HOST:-unset}:3306/${REALM2_DB_NAME:-ragnarok}", password_env = "REALM2_RO_PASSWORD", write_url = "mysql://midgard_rw@${REALM2_DB_HOST:-unset}:3306/${REALM2_DB_NAME:-ragnarok}", write_password_env = "REALM2_RW_PASSWORD" }
+      data = { source = "git", url = "${REALM2_GIT_URL:-https://github.com/rathena/rathena}", branch = "${REALM2_GIT_BRANCH:-master}", token_env = "REALM2_GIT_TOKEN" }
+      status = { login = "${REALM2_STATUS_LOGIN:-}", char = "${REALM2_STATUS_CHAR:-}", map = "${REALM2_STATUS_MAP:-}" }
+
+volumes:
+  data:
+  pg:
+
+networks:
+  realms:
+    name: midgard-realms
+    external: true

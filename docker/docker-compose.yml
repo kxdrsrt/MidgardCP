@@ -1,0 +1,102 @@
+# MidgardCP with its own PostgreSQL. rAthena databases are external (your rAthena stacks).
+#   cp midgard.example.toml midgard.toml   # edit
+#   MIDGARD_SECRET_KEY=$(openssl rand -base64 32) POSTGRES_PASSWORD=… docker compose up -d --build
+#   docker compose logs midgardcp | grep "SETUP TOKEN"   # then open <public_url>/setup
+# Ready-made image instead of building: MIDGARD_IMAGE=ghcr.io/kxdrsrt/midgardcp:0.1 docker compose pull midgardcp, then
+# `docker compose up -d` without --build (docs/09-deployment.md §1a).
+name: midgardcp
+
+services:
+  midgardcp:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: ${MIDGARD_IMAGE:-midgardcp:local}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      MIDGARD_CONFIG: /etc/midgardcp/midgard.toml
+      MIDGARD_SECRET_KEY: ${MIDGARD_SECRET_KEY:?set MIDGARD_SECRET_KEY (openssl rand -base64 32)}
+      PG_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      REALM_MAIN_RO_PASSWORD: ${REALM_MAIN_RO_PASSWORD:-}
+      REALM_MAIN_RW_PASSWORD: ${REALM_MAIN_RW_PASSWORD:-}
+      # Character pictures ([preview] in midgard.toml, profile "preview" below).
+      ZRENDERER_TOKEN: ${ZRENDERER_TOKEN:-}
+    configs:
+      - source: midgard_toml
+        target: /etc/midgardcp/midgard.toml
+    volumes:
+      - data:/data
+      # Optional: a client folder (DATA.INI + GRFs) for [assets] client_dir, read-only.
+      # - ./client:/data/client:ro
+    ports:
+      - "${MIDGARD_PORT:-8080}:8080"
+    networks: [default, realms, preview]
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: midgard
+      POSTGRES_DB: midgard_cp
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U midgard -d midgard_cp"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # Optional character pictures (docs/06-assets-and-rendering.md §5): docker compose --profile preview up -d
+  # Fill ./zrenderer/resources once: midgardcp assets render-resources --client <client> --out ./zrenderer/resources
+  # The first start prints an access token (docker compose logs zrenderer): put it into ZRENDERER_TOKEN.
+  # Pinned by digest (update deliberately); runs as its own user (5000) on a network shared only with midgardcp and
+  # without internet access. zrenderer-init only hands the two volumes to that user and exits.
+  zrenderer-init:
+    image: &zrenderer zhade/zrenderer@sha256:89bdd1356dfcc49024dedf42cd6a2b345fd55d0699bb7b94a0ca5c486158e7c0
+    profiles: [preview]
+    user: root
+    entrypoint: ["chown", "5000:5000", "/zren/output", "/zren/secrets"]
+    network_mode: none
+    volumes:
+      - zren-output:/zren/output
+      - zren-secrets:/zren/secrets
+  zrenderer:
+    image: *zrenderer
+    profiles: [preview]
+    restart: unless-stopped
+    depends_on:
+      zrenderer-init:
+        condition: service_completed_successfully
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ./zrenderer/zrenderer.conf:/zren/zrenderer.conf:ro
+      - ./zrenderer/resources:/zren/resources:ro
+      - zren-output:/zren/output
+      - zren-secrets:/zren/secrets
+    networks: [preview]
+
+configs:
+  midgard_toml:
+    file: ./midgard.toml
+
+volumes:
+  data:
+  pg:
+  zren-output:
+  zren-secrets:
+
+networks:
+  # midgardcp ↔ zrenderer only, no way out.
+  preview:
+    internal: true
+  # Shared with the rAthena database containers: docker network create midgard-realms
+  realms:
+    name: midgard-realms
+    external: true
