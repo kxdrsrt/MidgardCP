@@ -6,7 +6,11 @@ changes; they are always listed under **Breaking**.
 
 ## [Unreleased]
 
-### Changed
+## [0.1.0] - 2026-11-28
+
+First public release.
+
+### Added
 
 - **Dashboard instead of a plain start page:** the latest news of all realms as a carousel (swipe, arrows, dots, keyboard; moves
   on by itself but not while the pointer or focus is inside or with "reduce motion"), the status of every realm next to each
@@ -19,18 +23,8 @@ changes; they are always listed under **Breaking**.
 - **Setup asks for the first password twice.**
 - **Header stays on one line for signed-in players and staff:** Staff, Characters, Game accounts, Inbox and the optional
   Tickets, Vote and Attendance entries moved into the account menu.
-
-### Added
-
 - Preferred realm per account (`PUT /me/preferences`, `preferred_realm` in the session; set under My account): the realm the
   pages show first when no realm was picked in this browser.
-
-## [0.1.0] - 2026-11-28
-
-First public release.
-
-### Added
-
 - **Core:** single binary (Axum, SQLx, Tokio) serving the API and the embedded React app; own PostgreSQL database,
   any number of rAthena realms (MariaDB/MySQL) with schema detection and separate read/write users; rAthena YAML
   (items, monsters, drops, imports) read directly with per-realm rates; one-time setup token; internal scheduler.
