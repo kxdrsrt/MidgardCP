@@ -140,3 +140,9 @@ status = { login = "203.0.113.5:6900", char = "203.0.113.5:6121", map = "203.0.1
 # launcher = true                            # /launcher?realm=…&lang=de|en for OpenThorPatcher's news_url
 # odinguard = true                           # Staff → Anti-Cheat on realms with OdinGuard's og_* tables
 # widgets = true                             # /embed/status|news|rankings for other websites, CORS on the public API
+
+# Sign in to other sites of yours (forum, wiki) with a MidgardCP account, see docs/09-deployment.md §4a
+# [[sso.client]]
+# id = "forum"
+# redirect_uris = ["https://board.example.org/auth/generic"]
+# secret_env = "SSO_FORUM_SECRET"

@@ -8,6 +8,7 @@ changes; they are always listed under **Breaking**.
 
 ### Added
 
+- Sign-in for other sites (forum): MidgardCP as an OAuth 2.0 provider (`[[sso.client]]`, `/sso/authorize`, `/sso/token`, `/sso/userinfo`; authorization code flow with PKCE, sealed one-time codes, `/login` continues through `/me`). See docs/09 §4a.
 - README banner and logo in a Ragnarok-style serif (Cinzel Decorative, OFL), under `docs/assets/`.
 
 ## [0.1.0] - 2026-11-28

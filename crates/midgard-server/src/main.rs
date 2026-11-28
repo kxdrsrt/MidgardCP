@@ -20,6 +20,7 @@ mod preview;
 mod realm_data;
 mod s3;
 mod spa;
+mod sso;
 mod status;
 mod stripe;
 mod webauthn;

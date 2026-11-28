@@ -207,6 +207,29 @@ Hinweise:
 - Realm-Daten ohne Mount: Quelle `git` mit einem nur lesenden Token für genau das eine Repository.
 - Updates: neues Image-Tag setzen oder „Deploy“ (zieht `MIDGARD_IMAGE` neu); Migrationen laufen beim Start.
 
+## 4a. Anmeldung für andere Seiten (SSO, z. B. Forum)
+
+MidgardCP ist auf Wunsch der OAuth-2.0-Anbieter für eigene Seiten (Authorization-Code-Flow, PKCE S256). Wer ein MidgardCP-Konto mit bestätigter
+E-Mail-Adresse hat, meldet sich im Forum mit einem Klick an, das Forum legt beim ersten Mal das Konto an. Pro Seite ein Eintrag:
+
+```toml
+[[sso.client]]
+id = "forum"                                   # a-z 0-9 - _
+redirect_uris = ["https://board.example.org/auth/generic"]   # exakt, https (http nur localhost)
+secret_env = "SSO_FORUM_SECRET"                # oder secret_file; mind. 32 Zeichen zufällig
+```
+
+Endpunkte (außerhalb von `/api/v1`): `GET /sso/authorize`, `POST /sso/token` (Client-ID/Secret per Basic oder Formular), `GET /sso/userinfo`.
+`userinfo` liefert `sub` (Konto-ID), `handle` (stabil, `bro-` + 12 Hex-Zeichen, forumtauglicher Benutzername), `name` (Anzeigename), `email`,
+`email_verified`, `locale`. Wer nicht angemeldet ist, wird zu `/login` geschickt; die Anfrage wartet 15 Minuten in einem versiegelten Cookie und
+wird fortgesetzt, sobald `/me` erreicht ist (auch nach Magic-Link oder 2FA). Codes gelten 60 s und einmal, Access-Tokens 10 min; nichts wird
+gespeichert (Siegel mit dem Server-Schlüssel). Konten mit unbestätigter Adresse bekommen keinen Code.
+
+Flarum 2: Erweiterung `luzzardik/flarum-ext-oauth-generic` (Anbieter „generic“, Weiterleitungs-URI `<forum>/auth/generic`); Einstellungen:
+Autorisierung `<cp>/sso/authorize`, Token `<cp>/sso/token`, Benutzerinfo `<cp>/sso/userinfo`, Benutzer-ID `handle`, Anzeigename `name`,
+E-Mail `email`, alle drei „Force“-Felder `1` (Konto wird ohne Zwischenschritt angelegt). Lokale Registrierung im Forum danach abschalten
+(`allow_sign_up = 0`), sonst könnte jemand ein Forum-Konto mit fremder Adresse vorab anlegen.
+
 ## 4. Upgrades und Backups
 
 - Postgres-Migrationen laufen beim Start (Advisory-Lock, nur eine Instanz migriert); Down-Migrationen gibt es nicht →

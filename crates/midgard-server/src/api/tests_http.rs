@@ -10643,3 +10643,303 @@ async fn shop_try_on_dresses_the_own_character_like_the_game() {
     );
     env.drop().await;
 }
+
+/// A raw request to the whole app (pages outside `/api/v1`): status, `Location`, `Set-Cookie` pairs and body.
+async fn raw(
+    env: &Env,
+    method: Method,
+    uri: &str,
+    cookie: &str,
+    headers: &[(&str, &str)],
+    form: Option<&str>,
+) -> (StatusCode, String, Vec<String>, Value) {
+    let mut req = Request::builder().method(method).uri(uri);
+    if !cookie.is_empty() {
+        req = req.header(header::COOKIE, cookie);
+    }
+    for (k, v) in headers {
+        req = req.header(*k, *v);
+    }
+    let body = match form {
+        Some(f) => {
+            req = req.header(header::CONTENT_TYPE, "application/x-www-form-urlencoded");
+            Body::from(f.to_owned())
+        }
+        None => Body::empty(),
+    };
+    let mut req = req.body(body).unwrap();
+    req.extensions_mut().insert(ConnectInfo(SocketAddr::new(
+        "10.8.8.8".parse().unwrap(),
+        4000,
+    )));
+    let res = env.app.clone().oneshot(req).await.unwrap();
+    let status = res.status();
+    let location = res
+        .headers()
+        .get(header::LOCATION)
+        .map(|l| l.to_str().unwrap().to_string())
+        .unwrap_or_default();
+    let cookies = res
+        .headers()
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .map(|v| v.to_str().unwrap().split(';').next().unwrap().to_string())
+        .collect();
+    let bytes = res.into_body().collect().await.unwrap().to_bytes();
+    let json = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+    (status, location, cookies, json)
+}
+
+fn query_param(url: &str, key: &str) -> String {
+    let q = url.split_once('?').map(|(_, q)| q).unwrap_or_default();
+    q.split('&')
+        .find_map(|p| p.strip_prefix(&format!("{key}=")))
+        .unwrap_or_default()
+        .to_string()
+}
+
+#[tokio::test]
+async fn sso_provider_signs_people_in_to_the_forum() {
+    let secret = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(secret.path(), "forum-secret-for-tests\n").unwrap();
+    let sso = format!(
+        "[[sso.client]]\nid = \"forum\"\nredirect_uris = [\"https://board.test/auth/generic\"]\nsecret_file = \"{}\"\n",
+        secret.path().display()
+    );
+    let Some(env) = Env::with_realm(&sso).await else {
+        return;
+    };
+    let cb = "https%3A%2F%2Fboard.test%2Fauth%2Fgeneric";
+    let authorize =
+        format!("/sso/authorize?response_type=code&client_id=forum&redirect_uri={cb}&state=xyz");
+
+    // Unknown client or redirect URI: an error page, never a redirect.
+    for bad in [
+        "/sso/authorize?response_type=code&client_id=nope&redirect_uri=https%3A%2F%2Fboard.test%2Fauth%2Fgeneric",
+        "/sso/authorize?response_type=code&client_id=forum&redirect_uri=https%3A%2F%2Fevil.test%2Fcb",
+        "/sso/authorize?response_type=code&client_id=forum&redirect_uri=https%3A%2F%2Fboard.test%2Fauth%2Fgeneric%2Fx",
+    ] {
+        let (s, loc, _, _) = raw(&env, Method::GET, bad, "", &[], None).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST, "{bad}");
+        assert!(loc.is_empty());
+    }
+
+    // Not signed in: to the sign-in page, the request waits in a cookie.
+    let (s, loc, cookies, _) = raw(&env, Method::GET, &authorize, "", &[], None).await;
+    assert_eq!((s, loc.as_str()), (StatusCode::SEE_OTHER, "/login"));
+    let pending = cookies
+        .iter()
+        .find(|c| c.starts_with("midgard_sso="))
+        .expect("pending cookie")
+        .clone();
+
+    // An address that is not confirmed yet: no code.
+    let unconfirmed = env
+        .signup("new@cp.test", "Newbie", "new password 12345", false)
+        .await;
+    let session = |c: &Client| format!("{}={}", c.cookie_name, c.cookie.clone().unwrap());
+    let (s, _, _, _) = raw(
+        &env,
+        Method::GET,
+        &authorize,
+        &session(&unconfirmed),
+        &[],
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+
+    // Signed in (after the sign-in page): /me carries on with the waiting request, then a code arrives.
+    let anna = env
+        .signup("anna@cp.test", "Anna Beispiel", "anna password 1", true)
+        .await;
+    let with_pending = format!("{}; {pending}", session(&anna));
+    let (s, loc, _, _) = raw(&env, Method::GET, "/me", &with_pending, &[], None).await;
+    assert_eq!(s, StatusCode::SEE_OTHER);
+    assert!(loc.starts_with("/sso/authorize?"), "{loc}");
+    let (s, loc, cookies, _) = raw(&env, Method::GET, &loc, &with_pending, &[], None).await;
+    assert_eq!(s, StatusCode::SEE_OTHER);
+    assert!(
+        loc.starts_with("https://board.test/auth/generic?code="),
+        "{loc}"
+    );
+    assert_eq!(query_param(&loc, "state"), "xyz");
+    assert!(
+        cookies.iter().any(|c| c == "midgard_sso="),
+        "pending cookie is cleared"
+    );
+    let code = query_param(&loc, "code");
+
+    // Without a waiting request /me is just the web app.
+    let (s, _, _, _) = raw(&env, Method::GET, "/me", &session(&anna), &[], None).await;
+    assert_ne!(s, StatusCode::SEE_OTHER);
+
+    let form = |code: &str, extra: &str| {
+        format!("grant_type=authorization_code&code={code}&redirect_uri={cb}{extra}")
+    };
+    let basic = "Basic Zm9ydW06Zm9ydW0tc2VjcmV0LWZvci10ZXN0cw=="; // forum:forum-secret-for-tests
+    let wrong = "Basic Zm9ydW06bm9wZQ=="; // forum:nope
+
+    // The client must prove itself, and the redirect URI must match.
+    let (s, _, _, b) = raw(
+        &env,
+        Method::POST,
+        "/sso/token",
+        "",
+        &[("authorization", wrong)],
+        Some(&form(&code, "")),
+    )
+    .await;
+    assert_eq!(
+        (s, b["error"].as_str()),
+        (StatusCode::UNAUTHORIZED, Some("invalid_client"))
+    );
+    let (s, _, _, b) = raw(
+        &env,
+        Method::POST,
+        "/sso/token",
+        "",
+        &[("authorization", basic)],
+        Some(&format!(
+            "grant_type=authorization_code&code={code}&redirect_uri=https%3A%2F%2Fevil.test%2Fcb"
+        )),
+    )
+    .await;
+    assert_eq!(
+        (s, b["error"].as_str()),
+        (StatusCode::BAD_REQUEST, Some("invalid_grant"))
+    );
+
+    // The code works once.
+    let (s, _, _, b) = raw(
+        &env,
+        Method::POST,
+        "/sso/token",
+        "",
+        &[("authorization", basic)],
+        Some(&form(&code, "")),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{b}");
+    assert_eq!(b["token_type"], "Bearer");
+    let access = b["access_token"].as_str().unwrap().to_string();
+    let (s, _, _, b) = raw(
+        &env,
+        Method::POST,
+        "/sso/token",
+        "",
+        &[("authorization", basic)],
+        Some(&form(&code, "")),
+    )
+    .await;
+    assert_eq!(
+        (s, b["error"].as_str()),
+        (StatusCode::BAD_REQUEST, Some("invalid_grant"))
+    );
+
+    // Who is it?
+    let bearer = format!("Bearer {access}");
+    let (s, _, _, u) = raw(
+        &env,
+        Method::GET,
+        "/sso/userinfo",
+        "",
+        &[("authorization", &bearer)],
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{u}");
+    assert_eq!(u["email"], "anna@cp.test");
+    assert_eq!(u["name"], "Anna Beispiel");
+    assert_eq!(u["email_verified"], true);
+    let handle = u["handle"].as_str().unwrap();
+    assert!(handle.starts_with("bro-") && handle.len() == 16, "{handle}");
+    let id = u["sub"].as_str().unwrap();
+    assert_eq!(handle[4..], id.replace('-', "")[..12]);
+    for auth in ["Bearer nonsense", ""] {
+        let h: &[(&str, &str)] = if auth.is_empty() {
+            &[]
+        } else {
+            &[("authorization", auth)]
+        };
+        let (s, _, _, _) = raw(&env, Method::GET, "/sso/userinfo", "", h, None).await;
+        assert_eq!(s, StatusCode::UNAUTHORIZED);
+    }
+    // A token is not a code and a code is not a token.
+    let (s, _, _, _) = raw(
+        &env,
+        Method::POST,
+        "/sso/token",
+        "",
+        &[("authorization", basic)],
+        Some(&form(&access, "")),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    let (s, _, _, _) = raw(
+        &env,
+        Method::GET,
+        "/sso/userinfo",
+        "",
+        &[("authorization", &format!("Bearer {code}"))],
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+
+    // PKCE: the verifier has to match the challenge (RFC 7636 appendix B).
+    let challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
+    let verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+    let pkce = format!("{authorize}&code_challenge={challenge}&code_challenge_method=S256");
+    let get_code = || async {
+        let (_, loc, _, _) = raw(&env, Method::GET, &pkce, &session(&anna), &[], None).await;
+        query_param(&loc, "code")
+    };
+    let c1 = get_code().await;
+    let (s, _, _, _) = raw(
+        &env,
+        Method::POST,
+        "/sso/token",
+        "",
+        &[("authorization", basic)],
+        Some(&form(&c1, "")),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "missing verifier");
+    let c2 = get_code().await;
+    let (s, _, _, _) = raw(
+        &env,
+        Method::POST,
+        "/sso/token",
+        "",
+        &[("authorization", basic)],
+        Some(&form(
+            &c2,
+            "&code_verifier=dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXl",
+        )),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "wrong verifier");
+    let c3 = get_code().await;
+    let (s, _, _, _) = raw(
+        &env,
+        Method::POST,
+        "/sso/token",
+        "",
+        &[("authorization", basic)],
+        Some(&form(&c3, &format!("&code_verifier={verifier}"))),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    let (_, loc, _, _) = raw(
+        &env,
+        Method::GET,
+        &format!("{authorize}&code_challenge={challenge}&code_challenge_method=plain"),
+        &session(&anna),
+        &[],
+        None,
+    )
+    .await;
+    assert_eq!(query_param(&loc, "error"), "invalid_request");
+    env.drop().await;
+}

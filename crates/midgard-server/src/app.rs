@@ -25,6 +25,10 @@ pub fn router(state: AppState) -> Router {
         .route("/theme.css", get(crate::api::theme::stylesheet))
         .route("/media/{kind}/{file}", get(crate::assets::serve))
         .route("/media/emblem/{realm}/{file}", get(crate::assets::emblem))
+        .route("/sso/authorize", get(crate::sso::authorize))
+        .route("/sso/token", axum::routing::post(crate::sso::token))
+        .route("/sso/userinfo", get(crate::sso::userinfo))
+        .route("/me", get(crate::sso::me))
         .route("/oauth/{provider}/start", get(crate::oauth::start))
         .route(
             "/oauth/{provider}/callback",

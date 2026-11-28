@@ -49,6 +49,8 @@ pub struct Config {
     #[serde(default)]
     pub oauth: OAuthConfig,
     #[serde(default)]
+    pub sso: SsoConfig,
+    #[serde(default)]
     pub donations: DonationsConfig,
 }
 
@@ -232,6 +234,44 @@ pub struct OAuthConfig {
     pub google: Option<OAuthClient>,
     pub apple: Option<AppleOAuth>,
     pub steam: Option<SteamOAuth>,
+}
+
+/// Other sites of yours (a forum, a wiki) that let people sign in with their MidgardCP account: MidgardCP then
+/// acts as the OAuth 2.0 provider (`/sso/authorize`, `/sso/token`, `/sso/userinfo`; authorization code flow, PKCE
+/// supported). Each client is a first-party site with its own secret and exact redirect URIs.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SsoConfig {
+    #[serde(default, rename = "client")]
+    pub clients: Vec<SsoClient>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SsoClient {
+    /// Lowercase letters, digits, `-` and `_` (the `client_id` the site sends).
+    pub id: String,
+    /// Shown nowhere yet; for the operator's own overview.
+    #[serde(default)]
+    pub name: Option<String>,
+    /// Exact `redirect_uri` values the site may use (https, or http on localhost for tests).
+    pub redirect_uris: Vec<String>,
+    pub secret_env: Option<String>,
+    pub secret_file: Option<PathBuf>,
+}
+
+impl SsoClient {
+    pub fn secret(&self) -> SecretSource {
+        SecretSource {
+            password_env: self.secret_env.clone(),
+            password_file: self.secret_file.clone(),
+        }
+    }
+
+    /// `true` for an exact match with one of the configured redirect URIs.
+    pub fn allows_redirect(&self, uri: &str) -> bool {
+        self.redirect_uris.iter().any(|u| u == uri)
+    }
 }
 
 /// An OAuth 2.0 client: id in the config, secret from the environment or a file.
@@ -1098,6 +1138,38 @@ impl Config {
                 )));
             }
         }
+        let mut seen = std::collections::HashSet::new();
+        for c in &self.sso.clients {
+            let id_ok = (1..=32).contains(&c.id.len())
+                && c.id.bytes().all(|b| {
+                    b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_'
+                });
+            if !id_ok || !seen.insert(c.id.as_str()) {
+                return Err(ConfigError::Invalid(format!(
+                    "sso.client: id {:?} must be unique, 1–32 characters of a-z 0-9 - _",
+                    c.id
+                )));
+            }
+            if c.secret_env.is_none() && c.secret_file.is_none() {
+                return Err(ConfigError::Invalid(format!(
+                    "sso.client {}: secret_env or secret_file is required",
+                    c.id
+                )));
+            }
+            let uri_ok = |u: &str| {
+                !u.contains('#')
+                    && !u.bytes().any(|b| b <= b' ' || b == 0x7f)
+                    && (u.starts_with("https://")
+                        || u.starts_with("http://localhost")
+                        || u.starts_with("http://127.0.0.1"))
+            };
+            if c.redirect_uris.is_empty() || !c.redirect_uris.iter().all(|u| uri_ok(u)) {
+                return Err(ConfigError::Invalid(format!(
+                    "sso.client {}: redirect_uris must be https URLs (http only for localhost) without fragment",
+                    c.id
+                )));
+            }
+        }
         let public = self
             .server
             .public_url
@@ -1186,6 +1258,26 @@ mod tests {
         Config::from_figment(
             Figment::from(Serialized::defaults(Config::default())).merge(Toml::string(toml)),
         )
+    }
+
+    #[test]
+    fn sso_clients_are_validated() {
+        let ok = "[[sso.client]]\nid = \"forum\"\nsecret_env = \"S\"\nredirect_uris = [\"https://board.example/auth/generic\"]\n";
+        let c = parse(ok).unwrap();
+        assert!(c.sso.clients[0].allows_redirect("https://board.example/auth/generic"));
+        assert!(!c.sso.clients[0].allows_redirect("https://board.example/auth/generic?x=1"));
+        assert!(!c.sso.clients[0].allows_redirect("https://board.example/auth/generi"));
+        for bad in [
+            "[[sso.client]]\nid = \"Forum\"\nsecret_env = \"S\"\nredirect_uris = [\"https://a.example/x\"]\n",
+            "[[sso.client]]\nid = \"forum\"\nredirect_uris = [\"https://a.example/x\"]\n",
+            "[[sso.client]]\nid = \"forum\"\nsecret_env = \"S\"\nredirect_uris = [\"http://a.example/x\"]\n",
+            "[[sso.client]]\nid = \"forum\"\nsecret_env = \"S\"\nredirect_uris = []\n",
+            "[[sso.client]]\nid = \"forum\"\nsecret_env = \"S\"\nredirect_uris = [\"https://a.example/x#f\"]\n",
+        ] {
+            assert!(parse(bad).is_err(), "{bad}");
+        }
+        let twice = format!("{ok}{ok}");
+        assert!(parse(&twice).is_err());
     }
 
     #[test]
