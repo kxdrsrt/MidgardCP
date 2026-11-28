@@ -42,35 +42,39 @@ function Footer() {
   const pages = (usePages().data ?? []).filter((p) => p.in_nav)
   const links = useSite().data?.links ?? []
   return (
-    <footer className="border-t px-6 py-4 text-xs text-muted-foreground [padding-bottom:max(1rem,env(safe-area-inset-bottom))]">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2">
-        {pages.length > 0 && (
-          <nav aria-label="Footer" className="flex flex-wrap gap-x-4 gap-y-1">
-            {pages.map((p) => (
-              <Link key={p.slug} to="/p/$slug" params={{ slug: p.slug }} className="text-sm hover:text-foreground">
-                {p.title}
-              </Link>
-            ))}
-          </nav>
-        )}
+    <footer className="border-t px-6 py-6 text-xs text-muted-foreground [padding-bottom:max(1.5rem,env(safe-area-inset-bottom))]">
+      <div className="mx-auto flex max-w-6xl flex-col gap-5">
         {links.length > 0 && (
-          <ul className="flex flex-wrap gap-x-4 gap-y-1">
+          <ul className="flex flex-wrap items-center justify-center gap-3">
             {links.map((l) => (
               <li key={l.url}>
-                <a href={l.url} rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1.5 text-sm hover:text-foreground">
-                  <SocialIcon url={l.url} className="size-3.5" /> {l.label}
-                </a>
+                <Button asChild variant="outline" size="lg" className="px-5 text-base">
+                  <a href={l.url} rel="noopener noreferrer nofollow">
+                    <SocialIcon url={l.url} className="size-5" /> {l.label}
+                  </a>
+                </Button>
               </li>
             ))}
           </ul>
         )}
-        <span className="sm:ml-auto">
-          Powered by MidgardCP · Made by{' '}
-          <a href="https://github.com/kxdrsrt" rel="noopener noreferrer" className="font-semibold text-primary underline-offset-4 hover:underline">
-            Chuu
-          </a>{' '}
-          · Ragnarok Online is a trademark of Gravity Co., Ltd.
-        </span>
+        <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-center sm:justify-between sm:text-left">
+          {pages.length > 0 && (
+            <nav aria-label="Footer" className="flex flex-wrap justify-center gap-x-4 gap-y-1">
+              {pages.map((p) => (
+                <Link key={p.slug} to="/p/$slug" params={{ slug: p.slug }} className="text-sm hover:text-foreground">
+                  {p.title}
+                </Link>
+              ))}
+            </nav>
+          )}
+          <span className="sm:ml-auto">
+            Powered by MidgardCP · Made by{' '}
+            <a href="https://github.com/kxdrsrt" rel="noopener noreferrer" className="font-semibold text-primary underline-offset-4 hover:underline">
+              Chuu
+            </a>{' '}
+            · Ragnarok Online is a trademark of Gravity Co., Ltd.
+          </span>
+        </div>
       </div>
     </footer>
   )
