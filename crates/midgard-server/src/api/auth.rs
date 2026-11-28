@@ -50,6 +50,8 @@ struct AccountView {
     /// Can confirm with a password (accounts made through Discord, Google, Apple or Steam may have none).
     has_password: bool,
     locale: String,
+    /// Realm id the pages show first (`null`: the first realm); set with `PUT /me/preferences`.
+    preferred_realm: Option<String>,
 }
 
 fn view(st: &AppState, a: Option<(&Account, bool, &str)>) -> SessionView {
@@ -78,6 +80,7 @@ fn view(st: &AppState, a: Option<(&Account, bool, &str)>) -> SessionView {
                 has_totp: a.has_totp,
                 has_password: a.password_hash.is_some(),
                 locale: a.locale.clone(),
+                preferred_realm: a.preferred_realm.clone(),
             }),
         },
     }
@@ -1089,6 +1092,33 @@ pub async fn change_password(
     );
     let account = reload(&st, auth.account.id).await?;
     start_session(&st, jar, &account, true, ip).await
+}
+
+#[derive(Deserialize, utoipa::ToSchema)]
+pub struct Preferences {
+    /// Realm id to show first, or `null`/`""` for the first realm.
+    #[serde(default)]
+    preferred_realm: Option<String>,
+}
+
+/// Saves display preferences of the signed-in account (the realm the pages show first).
+#[utoipa::path(put, path = "/me/preferences", tag = "me", request_body = Preferences, responses((status = OK, body = SessionView, description = "Success"), (status = UNAUTHORIZED, body = Problem, content_type = "application/problem+json", description = "Not signed in"), (status = UNPROCESSABLE_ENTITY, body = Problem, content_type = "application/problem+json", description = "`realm_unknown`")))]
+pub async fn set_preferences(
+    State(st): State<AppState>,
+    auth: Authed,
+    Json(b): Json<Preferences>,
+) -> ApiResult<Json<SessionView>> {
+    let realm = match b.preferred_realm.as_deref().map(str::trim) {
+        None | Some("") => None,
+        Some(id) if st.api.config.realm(id).is_some_and(|r| r.enabled) => Some(id),
+        Some(_) => return Err(ApiError::bad("realm_unknown")),
+    };
+    accounts::set_preferred_realm(&st.pg, auth.account.id, realm).await?;
+    let account = reload(&st, auth.account.id).await?;
+    Ok(Json(view(
+        &st,
+        Some((&account, true, &auth.session.csrf_token)),
+    )))
 }
 
 /// Signs out every other session of this account.

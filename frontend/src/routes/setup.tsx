@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { Field, FormError, Notice, Page } from '@/components/form'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { api, post } from '@/lib/api'
+import { ApiError, api, post } from '@/lib/api'
 import { type Schemas, type SessionView, useSetSession } from '@/lib/session'
 
 export const Route = createFileRoute('/setup')({ component: Setup })
@@ -20,11 +20,17 @@ function Setup() {
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
   const [password, setPassword] = useState('')
+  const [repeat, setRepeat] = useState('')
   const [error, setError] = useState<unknown>(null)
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
+    // A typo in the very first password would lock the administrator out of the panel.
+    if (password !== repeat) {
+      setError(new ApiError(422, 'password_mismatch'))
+      return
+    }
     try {
       const s = await post<SessionView>('/setup', { token, email, display_name: name, password, locale: i18n.language })
       setSession(s)
@@ -53,6 +59,7 @@ function Setup() {
             <Field id="email" label={t('auth.email')} type="email" value={email} onChange={setEmail} autoComplete="email" />
             <Field id="name" label={t('auth.displayName')} value={name} onChange={setName} />
             <Field id="password" label={t('auth.password')} type="password" value={password} onChange={setPassword} autoComplete="new-password" hint={t('auth.passwordHint')} />
+            <Field id="password2" label={t('auth.passwordRepeat')} type="password" value={repeat} onChange={setRepeat} autoComplete="new-password" />
             <FormError error={error} />
             <Button type="submit">
               <ShieldCheck /> {t('setup.button')}

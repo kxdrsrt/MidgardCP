@@ -8311,6 +8311,57 @@
         }
       }
     },
+    "/me/preferences": {
+      "put": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Saves display preferences of the signed-in account (the realm the pages show first).",
+        "operationId": "set_preferences",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Preferences"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`realm_unknown`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/me/realms/{realm}/characters": {
       "get": {
         "tags": [
@@ -11798,6 +11849,13 @@
           },
           "locale": {
             "type": "string"
+          },
+          "preferred_realm": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Realm id the pages show first (`null`: the first realm); set with `PUT /me/preferences`."
           }
         }
       },
@@ -16843,6 +16901,18 @@
           "reason": {
             "type": "string",
             "description": "`attendance`, `vote`, `staff`, `shop`, …"
+          }
+        }
+      },
+      "Preferences": {
+        "type": "object",
+        "properties": {
+          "preferred_realm": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Realm id to show first, or `null`/`\"\"` for the first realm."
           }
         }
       },

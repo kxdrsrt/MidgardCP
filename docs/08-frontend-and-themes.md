@@ -12,7 +12,10 @@ generierte Client aktuell ist.
 ## 2. Informationsarchitektur
 
 ```
-/                         Startseite: Status aller Realms, News, Events, Call-to-Action
+/                         Dashboard (umgesetzt): Hero mit Download-Button, News-Carousel, Status aller Realms, Community-Links, Schnellzugriff
+                          Header: Navigation (Dashboard, Rankings & WoE, Online, Markt, Datenbank), Download-Button und je Realm ein Chip
+                          (Kurzname, drei Punkte Login/Char/Map, Spielerzahl; Klick wählt den Realm). Realm = Browserwahl, sonst Standard-Realm
+                          des Kontos, sonst der erste. `/rankings?kind=woe` ersetzt `/castles` (Weiterleitung).
 /r/:realm/                Realm-Startseite
 /r/:realm/rankings/:kind  Rankings (base, job, zeny, guild, mvp, class/:job, custom/:id)
 /r/:realm/db/items[/:id]  Item-DB      /r/:realm/db/mobs[/:id]  Monster-DB   /r/:realm/db/maps[/:map]

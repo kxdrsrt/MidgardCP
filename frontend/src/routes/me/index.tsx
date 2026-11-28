@@ -6,7 +6,12 @@ import { PrivacyCard } from '@/components/privacy-card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { useSession } from '@/lib/session'
+import { useState } from 'react'
+import { FormError } from '@/components/form'
+import { Label } from '@/components/ui/label'
+import { api } from '@/lib/api'
+import { selectRealm, useRealm } from '@/lib/realm'
+import { type SessionView, useSession, useSetSession } from '@/lib/session'
 
 export const Route = createFileRoute('/me/')({ component: Me })
 
@@ -40,7 +45,62 @@ function Me() {
           </div>
         </CardContent>
       </Card>
+      <PreferredRealm />
       <PrivacyCard />
     </Page>
+  )
+}
+
+/** Which realm the pages show first; the chips in the header still switch it for the moment. */
+function PreferredRealm() {
+  const { t } = useTranslation()
+  const { realms } = useRealm()
+  const account = useSession().data?.account
+  const setSession = useSetSession()
+  const [error, setError] = useState<unknown>(null)
+  const [saved, setSaved] = useState(false)
+  if (!account || realms.length < 2) return null
+
+  async function save(id: string) {
+    setError(null)
+    setSaved(false)
+    try {
+      const s = await api<SessionView>('/me/preferences', { method: 'PUT', body: { preferred_realm: id || null } })
+      setSession(s)
+      if (id) selectRealm(id)
+      setSaved(true)
+    } catch (e) {
+      setError(e)
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t('me.preferredRealm')}</CardTitle>
+      </CardHeader>
+      <CardContent className="grid gap-2">
+        <Label htmlFor="preferred-realm" className="sr-only">
+          {t('me.preferredRealm')}
+        </Label>
+        <select
+          id="preferred-realm"
+          className="h-9 w-full max-w-xs rounded-md border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          value={account.preferred_realm ?? ''}
+          onChange={(e) => void save(e.target.value)}
+        >
+          <option value="">{t('me.preferredRealmFirst')}</option>
+          {realms.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.name}
+            </option>
+          ))}
+        </select>
+        <p className="text-xs text-muted-foreground" role="status">
+          {saved ? t('me.preferredRealmSaved') : t('me.preferredRealmHint')}
+        </p>
+        <FormError error={error} />
+      </CardContent>
+    </Card>
   )
 }

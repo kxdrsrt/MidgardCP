@@ -17,6 +17,10 @@ The PayPal mark on the PayPal button (`frontend/src/components/donations/paypal-
 (CC0-1.0); PayPal and its logo are trademarks of PayPal, used only to name the payment method
 (https://newsroom.paypal-corp.com/media-resources).
 
+The social network marks on the dashboard and in the footer (`frontend/src/components/social-icon.tsx`: Discord, YouTube,
+Facebook, Instagram, TikTok, X, Twitch, GitHub) are the simple-icons paths (CC0-1.0); the names and logos are trademarks of
+their owners, used only to point to the matching link.
+
 Not part of MidgardCP, run beside it (optional): the zrenderer image (`zhade/zrenderer`, MIT, by zhad3) draws character
 pictures; nothing of it is copied into this repository.
 

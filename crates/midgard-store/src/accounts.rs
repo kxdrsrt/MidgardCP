@@ -18,6 +18,8 @@ pub struct Account {
     pub password_hash: Option<String>,
     pub display_name: String,
     pub locale: String,
+    /// Realm id the pages show first; `None`: the first realm.
+    pub preferred_realm: Option<String>,
     pub is_admin: bool,
     pub status: String,
     pub auth_epoch: i32,
@@ -27,7 +29,7 @@ pub struct Account {
 }
 
 const ACCOUNT_COLS: &str = "a.id, a.email::text AS email, a.email_verified_at IS NOT NULL AS email_verified, \
-    a.password_hash, a.display_name, a.locale, a.is_admin, a.status, a.auth_epoch, \
+    a.password_hash, a.display_name, a.locale, a.preferred_realm, a.is_admin, a.status, a.auth_epoch, \
     EXISTS (SELECT 1 FROM account_totp t WHERE t.account_id = a.id AND t.confirmed_at IS NOT NULL) AS has_totp, \
     EXISTS (SELECT 1 FROM account_role r WHERE r.account_id = a.id) AS is_staff";
 
@@ -45,6 +47,19 @@ pub async fn by_id(pool: &PgPool, id: Uuid) -> Result<Option<Account>, StoreErro
         .bind(id)
         .fetch_optional(pool)
         .await?)
+}
+
+pub async fn set_preferred_realm(
+    pool: &PgPool,
+    id: Uuid,
+    realm: Option<&str>,
+) -> Result<(), StoreError> {
+    sqlx::query("UPDATE account SET preferred_realm = $2 WHERE id = $1")
+        .bind(id)
+        .bind(realm)
+        .execute(pool)
+        .await?;
+    Ok(())
 }
 
 /// `None` if the e-mail address is taken.

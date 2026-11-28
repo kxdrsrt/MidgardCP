@@ -14,12 +14,11 @@
     "light": "Hell",
     "system": "Automatisch",
     "online": "Online",
-    "rankings": "Rankings",
-    "castles": "Burgen",
+    "rankings": "Rankings & WoE",
     "characters": "Charaktere",
     "admin": "Verwaltung",
     "news": "News",
-    "downloads": "Downloads",
+    "downloads": "Download",
     "database": "Datenbank",
     "market": "Markt",
     "inbox": "Inbox",
@@ -28,7 +27,8 @@
     "tickets": "Support",
     "seasons": "Saisons",
     "shop": "Shop",
-    "donate": "Spenden"
+    "donate": "Spenden",
+    "dashboard": "Dashboard"
   },
   "home": {
     "title": "Willkommen bei {{name}}",
@@ -36,7 +36,9 @@
     "realms": "Realms",
     "noRealms": "Es sind noch keine Realms eingerichtet.",
     "cta": "Web-Konto anlegen",
-    "download": "Client herunterladen"
+    "download": "Client herunterladen",
+    "community": "Community",
+    "mine": "Mein Bereich"
   },
   "auth": {
     "email": "E-Mail",
@@ -92,7 +94,8 @@
     "completeTitle": "Fast geschafft",
     "completeLead": "Von {{provider}} bekommen wir keine E-Mail-Adresse. Gib deine ein und bestätige sie: Dann kommst du auch ohne {{provider}} in dein Konto, und wichtige Mails zu deinem Konto erreichen dich.",
     "completeExpired": "Diese Registrierung ist abgelaufen oder schon abgeschlossen. Bitte fang neu an.",
-    "completeSent": "Wir haben eine Mail an {{email}} geschickt. Öffne den Link darin, um abzuschließen – oder gib hier ihren Code ein. Beides gilt 15 Minuten."
+    "completeSent": "Wir haben eine Mail an {{email}} geschickt. Öffne den Link darin, um abzuschließen – oder gib hier ihren Code ein. Beides gilt 15 Minuten.",
+    "passwordRepeat": "Passwort wiederholen"
   },
   "setup": {
     "title": "Erster Start",
@@ -109,7 +112,11 @@
     "twoFactor": "Zwei-Faktor-Anmeldung",
     "on": "an",
     "off": "aus",
-    "enroll2fa": "Administratoren müssen die Zwei-Faktor-Anmeldung einschalten."
+    "enroll2fa": "Administratoren müssen die Zwei-Faktor-Anmeldung einschalten.",
+    "preferredRealm": "Standard-Realm",
+    "preferredRealmFirst": "Der erste Realm",
+    "preferredRealmHint": "Diesen Realm zeigen Rankings, WoE, Online-Liste und Datenbank zuerst. Oben bei den Status-Punkten wechselst du jederzeit.",
+    "preferredRealmSaved": "Gespeichert."
   },
   "games": {
     "title": "Spielkonten",
@@ -384,7 +391,8 @@
     "passkey_invalid": "Die Antwort des Passkeys ist ungültig.",
     "passkey_algorithm": "Dieser Passkey nutzt ein Verfahren, das hier nicht unterstützt wird.",
     "no_passkey": "Kein Passkey eingerichtet.",
-    "pose_invalid": "Unbekannte Richtung oder Haltung."
+    "pose_invalid": "Unbekannte Richtung oder Haltung.",
+    "password_mismatch": "Die beiden Passwörter sind nicht gleich."
   },
   "status": {
     "title": "Serverstatus",
@@ -421,7 +429,8 @@
       "zeny": "Zeny",
       "pvp": "PvP",
       "mvp": "MVP",
-      "guilds": "Gilden"
+      "guilds": "Gilden",
+      "woe": "WoE"
     },
     "name": "Name",
     "class": "Klasse",
@@ -442,7 +451,7 @@
     "unavailable_mvp": "Dieser Server protokolliert keine MVP-Kills (log_mvpdrop in conf/log_athena.conf)."
   },
   "castles": {
-    "title": "Burgen",
+    "title": "WoE",
     "castle": "Burg",
     "map": "Map",
     "owner": "Besitzer",
@@ -454,7 +463,7 @@
     "took": "erobert",
     "abandoned": "{{castle}} ist wieder frei",
     "historyNote": "Die Besitzer werden bei jeder Statusprüfung verglichen (standardmäßig alle 30 Sekunden); eine Burg, die dazwischen erobert und wieder verloren wird, fehlt. „≥“ heißt: schon besetzt, bevor das Panel mitgeschrieben hat.",
-    "schedule": "War of Emperium",
+    "schedule": "WoE-Termine",
     "noSessions": "Es sind keine WoE-Termine geplant.",
     "liveUntil": "Läuft gerade · endet {{when}}",
     "startsIn": "Beginnt {{when}}",
@@ -589,7 +598,10 @@
     "savePublish": "Speichern und veröffentlichen",
     "delete": "Artikel löschen",
     "deleteConfirm": "Endgültig löschen?",
-    "deleteNow": "Löschen"
+    "deleteNow": "Löschen",
+    "slides": "Meldungen",
+    "previous": "Vorherige Meldung",
+    "next": "Nächste Meldung"
   },
   "ipban": {
     "title": "IP-Banns",
@@ -854,10 +866,10 @@
     "announced": "Wird serverweit angekündigt",
     "showAll": "Alle {{count}} zeigen",
     "foundIn": "Enthalten in",
-    "maps": "Karten",
-    "searchMaps": "Kartenname, z. B. prt_fild08",
+    "maps": "Maps",
+    "searchMaps": "Mapname, z. B. prt_fild08",
     "allMaps": "Auch ohne Monster",
-    "noMaps": "Keine passenden Karten.",
+    "noMaps": "Keine passenden Maps.",
     "mapMonsters_one": "{{n}} Monster",
     "mapMonsters_other": "{{n}} Monster · {{kinds}} Arten",
     "noMonstersHere": "Keine Monster",
@@ -865,7 +877,7 @@
     "respawn": "Respawn",
     "respawnRange": "Respawn-Zeit nach dem Tod, zufällig in diesem Bereich",
     "spawns": "Spawns",
-    "map": "Karte"
+    "map": "Map"
   },
   "market": {
     "title": "Markt",
@@ -902,7 +914,7 @@
       "account_id": "Konto-ID",
       "item_id": "Item-ID",
       "item_id_mvp": "Monster-ID",
-      "map": "Karte",
+      "map": "Map",
       "user": "Benutzername",
       "ip": "IP-Adresse"
     },
@@ -912,7 +924,7 @@
     "time": "Zeit",
     "character": "Charakter",
     "what": "Was",
-    "where": "Karte",
+    "where": "Map",
     "note": "Zeiten in der Ortszeit des Spielservers. Filter auf großen Tabellen können langsam sein; eine Suche bricht nach 5 Sekunden ab.",
     "chatAudited": "Das Lesen von Chat-Logs wird mit dem verwendeten Filter im Audit-Log festgehalten.",
     "noPermission": "Du darfst keine Logs ansehen.",

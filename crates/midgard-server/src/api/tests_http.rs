@@ -6392,7 +6392,6 @@ async fn seasons_rank_freeze_and_pay_each_reward_once() {
     );
     for (b, code) in [
         (body("zeny", json!([])), "season_metric_unknown"),
-        (body("mvp", json!([])), "mvp_log_off"),
         (
             json!({ "realm": "nope", "name": "x", "metric": "base", "starts_at": in_hours(-1), "ends_at": in_hours(1) }),
             "realm_unknown",
@@ -6421,6 +6420,26 @@ async fn seasons_rank_freeze_and_pay_each_reward_once() {
         assert_eq!(
             (s, r["code"].as_str()),
             (StatusCode::UNPROCESSABLE_ENTITY, Some(code)),
+            "{r}"
+        );
+    }
+    // The MVP metric needs a realm that logs MVP kills; whether the rAthena tree under test does is up to its conf/import.
+    // Only the refusal is checked here (a created extra season would change the counts below).
+    let mvp_logged = midgard_yaml::conf::RealmSettings::read(std::path::Path::new(
+        &std::env::var("RATHENA_DIR").unwrap(),
+    ))
+    .mvp_log;
+    if !mvp_logged {
+        let (s, r) = staff_send(
+            &mut root,
+            Method::POST,
+            "/admin/seasons",
+            Some(body("mvp", json!([]))),
+        )
+        .await;
+        assert_eq!(
+            (s, r["code"].as_str()),
+            (StatusCode::UNPROCESSABLE_ENTITY, Some("mvp_log_off")),
             "{r}"
         );
     }
@@ -9322,6 +9341,81 @@ async fn unconfirmed_accounts_cannot_keep_a_way_in_after_the_owner_claims_them()
             .await
             .unwrap();
     assert_eq!(kept, 1);
+    env.drop().await;
+}
+
+async fn put_preferences(c: &mut Client, body: Value) -> (StatusCode, Value) {
+    let csrf = c.csrf.clone().unwrap();
+    let origin = c.origin.clone();
+    c.send(
+        Method::PUT,
+        "/me/preferences",
+        Some(body),
+        &[("x-csrf-token", &csrf), ("origin", &origin)],
+    )
+    .await
+}
+
+#[tokio::test]
+async fn the_preferred_realm_is_saved_per_account_and_must_exist() {
+    let Some(env) = Env::new().await else { return };
+    let mut anna = env
+        .signup("anna@cp.test", "Anna", "anna password 1", true)
+        .await;
+    let mut bob = env
+        .signup("bob@cp.test", "Bob", "bob password 12", true)
+        .await;
+    assert_eq!(
+        anna.get("/auth/session").await.1["account"]["preferred_realm"],
+        Value::Null
+    );
+
+    let (s, b) = put_preferences(&mut anna, json!({ "preferred_realm": "hr" })).await;
+    assert_eq!(
+        (s, &b["account"]["preferred_realm"]),
+        (StatusCode::OK, &json!("hr")),
+        "{b}"
+    );
+    assert_eq!(
+        anna.get("/auth/session").await.1["account"]["preferred_realm"],
+        "hr"
+    );
+    assert_eq!(
+        bob.get("/auth/session").await.1["account"]["preferred_realm"],
+        Value::Null,
+        "per account"
+    );
+
+    // A realm that does not exist (or an injection attempt) is refused and changes nothing.
+    for bad in ["nope", "hr'; DROP TABLE account;--", &"x".repeat(40)] {
+        let (s, b) = put_preferences(&mut anna, json!({ "preferred_realm": bad })).await;
+        assert_eq!(
+            (s, b["code"].as_str()),
+            (StatusCode::UNPROCESSABLE_ENTITY, Some("realm_unknown")),
+            "{bad}"
+        );
+    }
+    assert_eq!(
+        anna.get("/auth/session").await.1["account"]["preferred_realm"],
+        "hr"
+    );
+
+    // Clearing it, and not signed in.
+    let (s, b) = put_preferences(&mut anna, json!({ "preferred_realm": null })).await;
+    assert_eq!(
+        (s, &b["account"]["preferred_realm"]),
+        (StatusCode::OK, &Value::Null)
+    );
+    let mut anon = env.client();
+    let (s, _) = anon
+        .send(
+            Method::PUT,
+            "/me/preferences",
+            Some(json!({ "preferred_realm": "hr" })),
+            &[("x-midgardcp", "1"), ("origin", &anon.origin.clone())],
+        )
+        .await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
     env.drop().await;
 }
 

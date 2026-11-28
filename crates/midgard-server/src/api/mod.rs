@@ -604,6 +604,7 @@ fn routes() -> utoipa_axum::router::OpenApiRouter<AppState> {
         .routes(routes!(auth::reset_request))
         .routes(routes!(auth::reset_confirm))
         .routes(routes!(auth::change_password))
+        .routes(routes!(auth::set_preferences))
         .routes(routes!(auth::end_other_sessions))
         .routes(routes!(auth::totp_setup))
         .routes(routes!(auth::totp_confirm))

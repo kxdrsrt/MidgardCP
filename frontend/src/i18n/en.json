@@ -14,12 +14,11 @@
     "light": "Light",
     "system": "Automatic",
     "online": "Online",
-    "rankings": "Rankings",
-    "castles": "Castles",
+    "rankings": "Rankings & WoE",
     "characters": "Characters",
     "admin": "Staff",
     "news": "News",
-    "downloads": "Downloads",
+    "downloads": "Download",
     "database": "Database",
     "market": "Market",
     "inbox": "Inbox",
@@ -28,7 +27,8 @@
     "tickets": "Support",
     "seasons": "Seasons",
     "shop": "Shop",
-    "donate": "Donate"
+    "donate": "Donate",
+    "dashboard": "Dashboard"
   },
   "home": {
     "title": "Welcome to {{name}}",
@@ -36,7 +36,9 @@
     "realms": "Realms",
     "noRealms": "No realms are configured yet.",
     "cta": "Create a web account",
-    "download": "Download the client"
+    "download": "Download the client",
+    "community": "Community",
+    "mine": "My area"
   },
   "auth": {
     "email": "E-mail",
@@ -92,7 +94,8 @@
     "completeTitle": "Almost done",
     "completeLead": "{{provider}} does not share an e-mail address. Enter yours and confirm it: then you can sign in without {{provider}} too, and important mails about your account reach you.",
     "completeExpired": "This sign-up expired or is finished already. Please start again.",
-    "completeSent": "We sent a mail to {{email}}. Open the link in it to finish – or enter its code here. Both work for 15 minutes."
+    "completeSent": "We sent a mail to {{email}}. Open the link in it to finish – or enter its code here. Both work for 15 minutes.",
+    "passwordRepeat": "Repeat password"
   },
   "setup": {
     "title": "First start",
@@ -109,7 +112,11 @@
     "twoFactor": "Two-factor authentication",
     "on": "on",
     "off": "off",
-    "enroll2fa": "Administrators must turn on two-factor authentication."
+    "enroll2fa": "Administrators must turn on two-factor authentication.",
+    "preferredRealm": "Preferred realm",
+    "preferredRealmFirst": "The first realm",
+    "preferredRealmHint": "Rankings, WoE, the online list and the database show this realm first. You can switch any time with the status dots at the top.",
+    "preferredRealmSaved": "Saved."
   },
   "games": {
     "title": "Game accounts",
@@ -384,7 +391,8 @@
     "passkey_invalid": "The passkey's answer is invalid.",
     "passkey_algorithm": "This passkey uses a method that is not supported here.",
     "no_passkey": "No passkey set up.",
-    "pose_invalid": "Unknown direction or pose."
+    "pose_invalid": "Unknown direction or pose.",
+    "password_mismatch": "The two passwords do not match."
   },
   "status": {
     "title": "Server status",
@@ -421,7 +429,8 @@
       "zeny": "Zeny",
       "pvp": "PvP",
       "mvp": "MVP",
-      "guilds": "Guilds"
+      "guilds": "Guilds",
+      "woe": "WoE"
     },
     "name": "Name",
     "class": "Class",
@@ -442,7 +451,7 @@
     "unavailable_mvp": "This server does not log MVP kills (log_mvpdrop in conf/log_athena.conf)."
   },
   "castles": {
-    "title": "Castles",
+    "title": "WoE",
     "castle": "Castle",
     "map": "Map",
     "owner": "Owner",
@@ -454,7 +463,7 @@
     "took": "took",
     "abandoned": "{{castle}} is free again",
     "historyNote": "Owners are compared at every status check (every 30 seconds by default); a castle taken and lost again in between is not listed. “≥” means it was held already before the panel started watching.",
-    "schedule": "War of Emperium",
+    "schedule": "WoE schedule",
     "noSessions": "No WoE sessions are scheduled.",
     "liveUntil": "Running now · ends {{when}}",
     "startsIn": "Starts {{when}}",
@@ -589,7 +598,10 @@
     "savePublish": "Save and publish",
     "delete": "Delete article",
     "deleteConfirm": "Delete for good?",
-    "deleteNow": "Delete"
+    "deleteNow": "Delete",
+    "slides": "Stories",
+    "previous": "Previous story",
+    "next": "Next story"
   },
   "ipban": {
     "title": "IP bans",

@@ -1,15 +1,15 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { Download, ExternalLink, MessagesSquare, UserPlus } from 'lucide-react'
+import { Download, Gamepad2, Inbox, UserPlus, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { NewsList } from '@/components/news/news-list'
+import { NewsCarousel } from '@/components/news/news-carousel'
 import { StatusCard } from '@/components/public/status-card'
+import { SocialIcon, socialKind } from '@/components/social-icon'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { useDownloads } from '@/lib/content'
 import { useNews } from '@/lib/news'
 import { useStatus } from '@/lib/public'
-import { useRealm } from '@/lib/realm'
 import { useSession } from '@/lib/session'
 import { useSite } from '@/lib/site'
 
@@ -21,45 +21,68 @@ function Home() {
   const session = useSession().data
   const site = useSite().data
   const realms = status.data ?? []
-  const news = useNews(useRealm().realm?.id, 0, 3).data
+  // The dashboard shows every realm at once: the news of all of them, not only of the realm picked in the header.
+  const news = useNews(undefined, 0, 6).data
   const hasDownloads = (useDownloads().data?.length ?? 0) > 0
   const name = site?.name || 'MidgardCP'
-  const discord = site?.links.find((l) => /discord\.(gg|com)\//i.test(l.url))
-  const others = site?.links.filter((l) => l !== discord) ?? []
+  const links = site?.links ?? []
   return (
     <div className="mx-auto grid max-w-5xl gap-12">
       <Hero image={site?.hero_url ?? null}>
         <h1 className="text-4xl font-semibold text-balance sm:text-6xl">{site?.name ? name : t('home.title', { name })}</h1>
         <p className={`max-w-2xl text-lg text-balance sm:text-xl ${site?.hero_url ? 'text-foreground/90' : 'text-muted-foreground'}`}>{site?.tagline || t('home.lead')}</p>
         <div className="flex flex-wrap gap-3 pt-2">
-          {!session?.authenticated && (
-            <Button asChild size="lg">
-              <Link to="/register"><UserPlus /> {t('home.cta')}</Link>
-            </Button>
-          )}
           {hasDownloads && (
-            <Button asChild size="lg" variant={session?.authenticated ? 'default' : 'outline'}>
+            <Button asChild size="lg" className="shadow-md">
               <Link to="/downloads"><Download /> {t('home.download')}</Link>
             </Button>
           )}
-          {discord && (
-            <Button asChild size="lg" variant="outline">
-              <a href={discord.url} rel="noopener noreferrer nofollow"><MessagesSquare /> {discord.label}</a>
+          {!session?.authenticated && (
+            <Button asChild size="lg" variant={hasDownloads ? 'outline' : 'default'}>
+              <Link to="/register"><UserPlus /> {t('home.cta')}</Link>
             </Button>
           )}
         </div>
-        {others.length > 0 && (
-          <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-            {others.map((l) => (
+        {links.length > 0 && (
+          <ul className="flex flex-wrap gap-2 pt-1" aria-label={t('home.community')}>
+            {links.map((l) => (
               <li key={l.url}>
-                <a href={l.url} rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
-                  {l.label} <ExternalLink className="size-3.5" aria-hidden />
-                </a>
+                <Button asChild variant="outline" size="sm" className={socialKind(l.url) ? 'gap-2 bg-background/60 backdrop-blur-sm' : 'bg-background/60 backdrop-blur-sm'}>
+                  <a href={l.url} rel="noopener noreferrer nofollow">
+                    <SocialIcon url={l.url} /> {l.label}
+                  </a>
+                </Button>
               </li>
             ))}
           </ul>
         )}
       </Hero>
+
+      {news && news.items.length > 0 && (
+        <section className="grid gap-3">
+          <div className="flex items-baseline justify-between gap-4">
+            <h2 className="text-lg font-medium">{t('news.title')}</h2>
+            <Link to="/news" className="text-sm text-accent-ink underline-offset-4 hover:underline">
+              {t('news.all')}
+            </Link>
+          </div>
+          <NewsCarousel items={news.items} />
+        </section>
+      )}
+
+      {session?.authenticated && (
+        <section className="grid gap-3 sm:grid-cols-3" aria-label={t('home.mine')}>
+          {([
+            ['/me/characters', Users, 'nav.characters'],
+            ['/me/accounts', Gamepad2, 'nav.gameAccounts'],
+            ['/me/inbox', Inbox, 'nav.inbox'],
+          ] as const).map(([to, Icon, key]) => (
+            <Button key={to} asChild variant="outline" size="lg" className="justify-start">
+              <Link to={to}><Icon /> {t(key)}</Link>
+            </Button>
+          ))}
+        </section>
+      )}
 
       {site && site.highlights.length > 0 && (
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label={t('site.highlights')}>
@@ -83,20 +106,6 @@ function Home() {
           ))}
         </div>
       </section>
-
-      {news && news.total > 0 && (
-        <section className="grid gap-4">
-          <div className="flex items-baseline justify-between gap-4">
-            <h2 className="text-lg font-medium">{t('news.title')}</h2>
-            {news.total > news.items.length && (
-              <Link to="/news" className="text-sm text-accent-ink underline-offset-4 hover:underline">
-                {t('news.all')}
-              </Link>
-            )}
-          </div>
-          <NewsList items={news.items} />
-        </section>
-      )}
 
       {site?.about_html && (
         <section className="grid gap-3">

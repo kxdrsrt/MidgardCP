@@ -112,6 +112,12 @@ test('setup, 2FA, registration and an in-game login with the new game account', 
   await fill(page, 'email', adminMail)
   await fill(page, 'name', 'Admin')
   await fill(page, 'password', 'a long admin password')
+  // A typo in the repeated password is caught before anything is sent.
+  await fill(page, 'password2', 'a long admin passwort')
+  await page.getByRole('button', { name: 'Create administrator' }).click()
+  await expect(page.getByRole('alert')).toContainText('do not match')
+  await expect(page).toHaveURL(/\/setup$/)
+  await fill(page, 'password2', 'a long admin password')
   await page.getByRole('button', { name: 'Create administrator' }).click()
   await expect(page).toHaveURL(/\/me\/security$/)
 
@@ -120,7 +126,7 @@ test('setup, 2FA, registration and an in-game login with the new game account', 
   const secret = (await page.locator('code').first().textContent())!.trim()
   await fill(page, 'totp', await freshTotp(secret, used))
   await page.getByRole('button', { name: 'Confirm' }).click()
-  await expect(page.getByRole('listitem')).toHaveCount(10)
+  await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(10)
 
   // Signing in again needs the second factor.
   await page.getByRole('button', { name: 'Admin' }).click()

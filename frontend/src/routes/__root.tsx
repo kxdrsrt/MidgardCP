@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { Link, Outlet, createRootRouteWithContext, useNavigate, useRouterState } from '@tanstack/react-router'
 import { useEffect, useRef, useSyncExternalStore } from 'react'
-import { Check, CircleUser, Globe, Languages, LogIn, LogOut, Moon, Shield, Sun, User, UserPlus } from 'lucide-react'
+import { CircleUser, Download, Languages, LogIn, LogOut, Moon, Shield, Sun, User, UserPlus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import {
@@ -15,9 +15,10 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { post } from '@/lib/api'
-import { usePages } from '@/lib/content'
+import { SocialIcon } from '@/components/social-icon'
+import { RealmChips } from '@/components/public/realm-chips'
+import { useDownloads, usePages } from '@/lib/content'
 import { useSite, useSiteName } from '@/lib/site'
-import { selectRealm, useRealm } from '@/lib/realm'
 import { useSession, useSetSession } from '@/lib/session'
 import { useEdgeFade, useScrolledAttr } from '@/lib/use-edge-fade'
 import { type Mode, getMode, setMode, subscribeMode } from '@/theme/theme'
@@ -55,7 +56,9 @@ function Footer() {
           <ul className="flex flex-wrap gap-x-4 gap-y-1">
             {links.map((l) => (
               <li key={l.url}>
-                <a href={l.url} rel="noopener noreferrer nofollow" className="text-sm hover:text-foreground">{l.label}</a>
+                <a href={l.url} rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1.5 text-sm hover:text-foreground">
+                  <SocialIcon url={l.url} className="size-3.5" /> {l.label}
+                </a>
               </li>
             ))}
           </ul>
@@ -63,30 +66,6 @@ function Footer() {
         <span className="sm:ml-auto">Powered by MidgardCP · Ragnarok Online is a trademark of Gravity Co., Ltd.</span>
       </div>
     </footer>
-  )
-}
-
-function RealmSwitcher() {
-  const { t } = useTranslation()
-  const { realm, realms } = useRealm()
-  if (realms.length < 2 || !realm) return null
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" className="gap-2" aria-label={`${t('nav.realm')}: ${realm.name}`}>
-          <Globe />
-          <span className="hidden max-w-36 truncate sm:inline">{realm.name}</span>
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuLabel>{t('nav.realm')}</DropdownMenuLabel>
-        {realms.map((r) => (
-          <DropdownMenuItem key={r.id} onSelect={() => selectRealm(r.id)}>
-            <Check className={r.id === realm.id ? '' : 'invisible'} /> {r.name}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
   )
 }
 
@@ -116,6 +95,7 @@ function Header() {
   const site = useSite().data
   const logo = site?.logo_url ?? null
   const features = site?.features
+  const hasDownloads = (useDownloads().data?.length ?? 0) > 0
   useEffect(() => {
     document.title = siteName
   }, [siteName])
@@ -135,14 +115,17 @@ function Header() {
 
   return (
     <header ref={header} className="material-bar sticky top-0 z-10 [padding-top:env(safe-area-inset-top)]">
-      <nav className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-2 px-4 pt-2 sm:px-6 lg:h-14 lg:flex-nowrap lg:py-0" aria-label="Main">
+      <nav className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-2 px-4 pt-2 sm:px-6 lg:h-14 lg:flex-nowrap lg:py-0" aria-label="Main">
         <Link to="/" className="mr-4 flex shrink-0 items-center gap-2 font-semibold tracking-tight">
           <img src={logo ?? '/favicon.svg'} alt="" className="size-7 object-contain" />
           <span>{siteName}</span>
         </Link>
         {/* Own row below lg, inline from lg up; scrolls sideways with a fade where more items are. */}
         <div ref={links} className="edge-fade order-last -mx-1 flex basis-full items-center gap-1 overflow-x-auto px-1 text-sm whitespace-nowrap lg:order-none lg:mx-0 lg:basis-auto lg:px-0">
-          {(['/news', '/downloads', '/online', '/rankings', '/castles', '/market', '/database'] as const).map((to) => (
+          <Link to="/" activeOptions={{ exact: true }} className={navLink}>
+            {t('nav.dashboard')}
+          </Link>
+          {(['/rankings', '/online', '/market', '/database'] as const).map((to) => (
             <Link key={to} to={to} className={navLink}>
               {t(`nav.${to.slice(1)}`)}
             </Link>
@@ -198,8 +181,15 @@ function Header() {
             </Link>
           )}
         </div>
-        <div className="ml-auto flex items-center gap-1">
-          <RealmSwitcher />
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
+          <RealmChips className="mr-1" />
+          {hasDownloads && (
+            <Button asChild size="sm" className="mr-1 shadow-sm">
+              <Link to="/downloads" aria-label={t('nav.downloads')}>
+                <Download /> <span className="max-sm:sr-only">{t('nav.downloads')}</span>
+              </Link>
+            </Button>
+          )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" aria-label={t('nav.language')}>
@@ -262,7 +252,7 @@ function Header() {
             <>
               <Button asChild variant="ghost" size="sm">
                 <Link to="/login" aria-label={t('nav.signIn')}>
-                  <LogIn /> <span className="max-sm:sr-only">{t('nav.signIn')}</span>
+                  <LogIn /> <span className="max-2xl:sr-only">{t('nav.signIn')}</span>
                 </Link>
               </Button>
               <Button asChild size="sm">

@@ -9,8 +9,9 @@ import { useClasses, useFormat, usePaged } from '@/lib/public'
 import { useRealm } from '@/lib/realm'
 import type { Schemas } from '@/lib/session'
 import { GuildEmblem } from '@/components/guild-emblem'
+import { WoePanel } from '@/components/public/woe-panel'
 
-const KINDS = ['base', 'job', 'zeny', 'pvp', 'mvp', 'guilds'] as const
+const KINDS = ['base', 'job', 'zeny', 'pvp', 'mvp', 'guilds', 'woe'] as const
 type Kind = (typeof KINDS)[number]
 
 interface Search {
@@ -47,7 +48,7 @@ function Rankings() {
           onChange={(k) => set({ kind: k })}
           options={KINDS.map((k) => ({ value: k, label: t(`rankings.kind.${k}`) }))}
         />
-        {kind !== 'guilds' && (
+        {kind !== 'guilds' && kind !== 'woe' && (
           <select
             aria-label={t('rankings.class')}
             className="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:ml-auto sm:w-56"
@@ -63,7 +64,11 @@ function Rankings() {
           </select>
         )}
       </div>
-      {realm && (kind === 'guilds' ? <Guilds realm={realm.id} offset={offset} /> : <Chars realm={realm.id} kind={kind} cls={search.class} offset={offset} />)}
+      {kind === 'woe' ? (
+        <WoePanel />
+      ) : (
+        realm && (kind === 'guilds' ? <Guilds realm={realm.id} offset={offset} /> : <Chars realm={realm.id} kind={kind} cls={search.class} offset={offset} />)
+      )}
     </Page>
   )
 }
@@ -80,7 +85,7 @@ function Footer({ total, offset, computedAt }: { total: number; offset: number; 
   )
 }
 
-function Chars({ realm, kind, cls, offset }: { realm: string; kind: Exclude<Kind, 'guilds'>; cls?: number; offset: number }) {
+function Chars({ realm, kind, cls, offset }: { realm: string; kind: Exclude<Kind, 'guilds' | 'woe'>; cls?: number; offset: number }) {
   const { t } = useTranslation()
   const f = useFormat()
   const q = usePaged<Schemas['CharRankingPage']>(

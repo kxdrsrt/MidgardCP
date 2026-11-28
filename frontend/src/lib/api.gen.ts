@@ -1984,6 +1984,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Saves display preferences of the signed-in account (the realm the pages show first). */
+        put: operations["set_preferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/realms/{realm}/characters": {
         parameters: {
             query?: never;
@@ -2861,6 +2878,8 @@ export interface components {
             /** @description Has a staff role (shows the staff pages; 2FA is required). */
             is_staff: boolean;
             locale: string;
+            /** @description Realm id the pages show first (`null`: the first realm); set with `PUT /me/preferences`. */
+            preferred_realm?: string | null;
         };
         AdminDonationsView: {
             providers: components["schemas"]["ProviderStatus"][];
@@ -4504,6 +4523,10 @@ export interface components {
             currency: string;
             /** @description `attendance`, `vote`, `staff`, `shop`, … */
             reason: string;
+        };
+        Preferences: {
+            /** @description Realm id to show first, or `null`/`""` for the first realm. */
+            preferred_realm?: string | null;
         };
         Preset: {
             /** @description Shipped with MidgardCP (`themes/`), not from `<data_dir>/themes/`. */
@@ -12215,6 +12238,48 @@ export interface operations {
             };
             /** @description Not signed in */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    set_preferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Preferences"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `realm_unknown` */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

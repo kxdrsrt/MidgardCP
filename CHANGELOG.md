@@ -6,6 +6,23 @@ changes; they are always listed under **Breaking**.
 
 ## [Unreleased]
 
+### Changed
+
+- **Dashboard instead of a plain start page:** the latest news of all realms as a carousel (swipe, arrows, dots, keyboard; moves
+  on by itself but not while the pointer or focus is inside or with "reduce motion"), the status of every realm next to each
+  other, quick links for signed-in players, and the community links with their network icons (Discord, YouTube, Facebook,
+  Instagram, TikTok, X, Twitch, GitHub, forum).
+- **Realm status in the header:** one small chip per realm with three dots (login, char, map server) and the players online;
+  the chips also switch the realm, replacing the realm drop-down.
+- **Download button** in the header and as the main button of the dashboard.
+- **Rankings and WoE in one place** (a WoE tab; `/castles` redirects). The German texts keep game terms (WoE, Map).
+- **Setup asks for the first password twice.**
+
+### Added
+
+- Preferred realm per account (`PUT /me/preferences`, `preferred_realm` in the session; set under My account): the realm the
+  pages show first when no realm was picked in this browser.
+
 ## [0.1.0] - 2026-11-28
 
 First public release.
