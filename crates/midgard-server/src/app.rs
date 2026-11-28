@@ -352,7 +352,6 @@ mod tests {
             .to_str()
             .unwrap();
         assert!(csp.contains("script-src 'self';"), "{csp}");
-        let etag = root.headers()[header::ETAG].clone();
         let html = String::from_utf8(
             root.into_body()
                 .collect()
@@ -371,10 +370,15 @@ mod tests {
             StatusCode::OK,
             "client-side routes get index.html"
         );
-        assert_eq!(deep.headers()[header::CONTENT_ENCODING], "br");
-        let cached = get("/me/accounts", &[("if-none-match", etag.to_str().unwrap())])
-            .await
-            .unwrap();
+        // pages are built per request (head tags, theme version) and sent uncompressed; assets are pre-compressed
+        assert!(deep.headers().get(header::CONTENT_ENCODING).is_none());
+        let deep_etag = deep.headers()[header::ETAG].clone();
+        let cached = get(
+            "/me/accounts",
+            &[("if-none-match", deep_etag.to_str().unwrap())],
+        )
+        .await
+        .unwrap();
         assert_eq!(cached.status(), StatusCode::NOT_MODIFIED);
 
         let asset = html
