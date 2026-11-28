@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="MidgardCP - control panel for rAthena servers" width="100%">
+</p>
+
 # MidgardCP
 
 > A modern, free and open-source web control panel for **rAthena** Ragnarok Online servers – a replacement for FluxCP.

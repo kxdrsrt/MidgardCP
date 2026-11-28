@@ -6,6 +6,10 @@ changes; they are always listed under **Breaking**.
 
 ## [Unreleased]
 
+### Added
+
+- README banner and logo in a Ragnarok-style serif (Cinzel Decorative, OFL), under `docs/assets/`.
+
 ## [0.1.0] - 2026-11-28
 
 First public release.
