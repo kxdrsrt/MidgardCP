@@ -679,7 +679,6 @@ fn routes() -> utoipa_axum::router::OpenApiRouter<AppState> {
         .routes(routes!(privacy::delete_me))
         .routes(routes!(privacy::admin_delete))
         .routes(routes!(identity::options))
-        .routes(routes!(auth::email_signup))
         .routes(routes!(auth::magic))
         .routes(routes!(identity::list))
         .routes(routes!(identity::unlink))

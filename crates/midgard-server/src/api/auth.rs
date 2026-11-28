@@ -42,6 +42,8 @@ struct AccountView {
     id: String,
     email: String,
     display_name: String,
+    /// Login name of the master account (also the name of its game accounts); `null` for accounts made before.
+    username: Option<String>,
     email_verified: bool,
     is_admin: bool,
     /// Has a staff role (shows the staff pages; 2FA is required).
@@ -74,6 +76,7 @@ fn view(st: &AppState, a: Option<(&Account, bool, &str)>) -> SessionView {
                 id: a.id.to_string(),
                 email: a.email.clone(),
                 display_name: a.display_name.clone(),
+                username: a.username.clone(),
                 email_verified: a.email_verified,
                 is_admin: a.is_admin,
                 is_staff: a.is_staff,
@@ -268,14 +271,22 @@ pub async fn session(
 #[derive(Deserialize, utoipa::ToSchema)]
 pub struct RegisterBody {
     email: String,
-    display_name: String,
+    /// Login name of the master account; the game accounts get the same name (4–23 letters, digits, `_`).
+    username: String,
     password: String,
+    /// Character gender of the game accounts, `M` (default) or `F`.
+    #[serde(default)]
+    sex: Option<String>,
+    /// Only if the master password does not fit the game's limits (6–23 printable ASCII) or should differ.
+    #[serde(default)]
+    game_password: Option<String>,
     locale: Option<String>,
 }
 
 /// Same answer whether the address is new or taken (no account probing): 202 and a mail. A new account gets a
-/// confirmation link, an existing one a note with a link to the password reset.
-#[utoipa::path(post, path = "/auth/register", tag = "auth", request_body = RegisterBody, responses((status = ACCEPTED, body = CheckMail, description = "Accepted"), (status = FORBIDDEN, body = Problem, content_type = "application/problem+json", description = "Not allowed (see `code`)"), (status = UNPROCESSABLE_ENTITY, body = Problem, content_type = "application/problem+json", description = "Invalid input (see `code`)"), (status = TOO_MANY_REQUESTS, body = Problem, content_type = "application/problem+json", description = "Rate limit, see `Retry-After`")))]
+/// confirmation link (the game accounts follow once it is used), an existing one a note with a link to the password
+/// reset. A taken user name or an address of a throw-away mail service is refused.
+#[utoipa::path(post, path = "/auth/register", tag = "auth", request_body = RegisterBody, responses((status = ACCEPTED, body = CheckMail, description = "Accepted"), (status = FORBIDDEN, body = Problem, content_type = "application/problem+json", description = "`registration_closed`"), (status = CONFLICT, body = Problem, content_type = "application/problem+json", description = "`username_taken`"), (status = UNPROCESSABLE_ENTITY, body = Problem, content_type = "application/problem+json", description = "`email_invalid`, `email_disposable`, `username_invalid`, `username_reserved`, `sex_invalid`, `game_password_required`, `game_password_invalid` or a password policy code"), (status = TOO_MANY_REQUESTS, body = Problem, content_type = "application/problem+json", description = "Rate limit")))]
 pub async fn register(
     State(st): State<AppState>,
     ip: ClientIp,
@@ -286,28 +297,28 @@ pub async fn register(
     }
     Limits::check(&st.api.limits.auth_ip, ip.key())?;
     let email = check_email(&b.email)?;
-    let name = check_display_name(&b.display_name)?;
+    crate::signup::check_signup_email(&st, &email)?;
+    let name = crate::signup::check_username(&st, &b.username).await?;
     password::check_policy(&b.password).map_err(ApiError::bad)?;
+    let secret = crate::signup::prepare(
+        &st,
+        &b.password,
+        b.game_password.as_deref(),
+        b.sex.as_deref(),
+    )?;
     let loc = locale(b.locale.as_deref());
     let hash = password::hash(&b.password);
-    match accounts::create(&st.pg, &email, &name, &hash, loc).await? {
-        Some(id) => {
+    match accounts::create_master(&st.pg, &email, &name, &hash, loc, secret.as_deref(), false)
+        .await?
+    {
+        accounts::CreateMaster::Created(id) => {
             let account = reload(&st, id).await?;
             send_verification(&st, &account).await?;
             audit_bg(&st, Some(id), "account.registered", ip, json!({}));
-            crate::discord::notify(
-                &st,
-                crate::discord::Event {
-                    kind: "registration",
-                    title: crate::discord::plain(&name, 60),
-                    text: String::new(),
-                    path: Some(format!("/admin/accounts/{id}")),
-                    color: 0x3ba55d,
-                    mention: false,
-                },
-            );
+            crate::oauth::notify_registration(&st, id, &name);
         }
-        None => {
+        accounts::CreateMaster::UsernameTaken => return Err(ApiError::conflict("username_taken")),
+        accounts::CreateMaster::EmailTaken => {
             if mail_allowed(&st, &email, &ip)
                 && let Some(existing) = accounts::by_email(&st.pg, &email).await?
             {
@@ -328,6 +339,7 @@ pub async fn register(
 
 #[derive(Deserialize, utoipa::ToSchema)]
 pub struct LoginBody {
+    /// The e-mail address or the user name.
     email: String,
     password: String,
 }
@@ -341,13 +353,21 @@ pub async fn login(
     Json(b): Json<LoginBody>,
 ) -> ApiResult<impl IntoResponse> {
     Limits::check(&st.api.limits.auth_ip, ip.key())?;
-    let Ok(email) = check_email(&b.email).map(|e| e.to_ascii_lowercase()) else {
+    // `email` takes the address or the user name of the master account.
+    let ident = b.email.trim().to_ascii_lowercase();
+    let valid = if ident.contains('@') {
+        check_email(&ident).is_ok()
+    } else {
+        midgard_rathena::accounts::check_userid(&ident).is_ok()
+    };
+    if !valid {
         password::verify(&b.password, password::dummy_hash());
         return Err(ApiError::unauthorized("invalid_credentials"));
-    };
+    }
+    let email = ident;
     let target = format!("login:{email}");
     fail_check(&st, &target, &ip)?;
-    let account = accounts::by_email(&st.pg, &email).await?;
+    let account = accounts::by_login(&st.pg, &email).await?;
     let stored = account.as_ref().and_then(|a| a.password_hash.clone());
     let ok = password::verify(
         &b.password,
@@ -597,42 +617,6 @@ pub async fn request_login_code(
     Ok(StatusCode::ACCEPTED)
 }
 
-#[derive(Deserialize, utoipa::ToSchema)]
-pub struct EmailSignup {
-    email: String,
-    display_name: String,
-    locale: Option<String>,
-}
-
-/// Sign-up without a password: mails a link and a code; the account is made when one of them is used (that confirms
-/// the address). For an address with an account, a sign-in link goes out instead. Always 202 (no account probing).
-#[utoipa::path(post, path = "/auth/email-signup", tag = "auth", request_body = EmailSignup,
-    responses((status = ACCEPTED, description = "Accepted"),
-        (status = FORBIDDEN, body = Problem, content_type = "application/problem+json", description = "`registration_closed`"),
-        (status = NOT_FOUND, body = Problem, content_type = "application/problem+json", description = "Turned off"),
-        (status = UNPROCESSABLE_ENTITY, body = Problem, content_type = "application/problem+json", description = "`email_invalid`, `display_name_invalid`"),
-        (status = TOO_MANY_REQUESTS, body = Problem, content_type = "application/problem+json", description = "Rate limit")))]
-pub async fn email_signup(
-    State(st): State<AppState>,
-    ip: ClientIp,
-    Json(b): Json<EmailSignup>,
-) -> ApiResult<StatusCode> {
-    if !st.api.config.security.login_by_email_code {
-        return Err(ApiError::not_found());
-    }
-    if !st.api.config.security.open_registration {
-        return Err(ApiError::forbidden("registration_closed"));
-    }
-    Limits::check(&st.api.limits.auth_ip, ip.key())?;
-    let email = check_email(&b.email)?.to_ascii_lowercase();
-    let name = check_display_name(&b.display_name)?;
-    if !mail_allowed(&st, &email, &ip) {
-        return Ok(StatusCode::ACCEPTED);
-    }
-    signup_by_mail(&st, &email, &name, locale(b.locale.as_deref()), None).await?;
-    Ok(StatusCode::ACCEPTED)
-}
-
 /// Mails a sign-up link and code; the account (with `identity` linked, if any) is made when one of them is used. An
 /// address with an account gets a sign-in link (or, unconfirmed, the "already registered" mail) instead, so the
 /// answer never tells whether an address is taken.
@@ -642,6 +626,7 @@ pub(crate) async fn signup_by_mail(
     name: &str,
     loc: &str,
     identity: Option<(&str, &str, &[u8])>,
+    master: Option<midgard_store::login_code::SignupMaster<'_>>,
 ) -> ApiResult<()> {
     match accounts::by_email(&st.pg, email).await? {
         Some(a) if a.status == "active" && a.email_verified => send_login_link(st, &a).await?,
@@ -658,6 +643,7 @@ pub(crate) async fn signup_by_mail(
                 name,
                 loc,
                 identity,
+                master,
                 &link_hash(st, &token),
                 &signup_code_hash(st, email, &code),
                 CODE_MINUTES,
@@ -707,6 +693,7 @@ async fn finish_signup(
         _ => false,
     };
     let jar = jar.remove(crate::oauth::removal(SIGNUP_BIND_COOKIE, "/"));
+    let master = s.username.as_deref().zip(s.password_hash.as_deref());
     let id = match (&s.provider, &s.subject) {
         (Some(provider), Some(subject)) if same_browser => {
             midgard_store::identity::create_account(
@@ -718,12 +705,28 @@ async fn finish_signup(
                 provider,
                 subject,
                 None,
+                master,
             )
             .await?
         }
-        _ => accounts::create_passwordless(&st.pg, &s.email, &s.display_name, &s.locale).await?,
+        _ => match master {
+            Some((username, hash)) => match accounts::create_master(
+                &st.pg, &s.email, username, hash, &s.locale, None, true,
+            )
+            .await?
+            {
+                accounts::CreateMaster::Created(id) => Some(id),
+                _ => None,
+            },
+            None => {
+                accounts::create_passwordless(&st.pg, &s.email, &s.display_name, &s.locale).await?
+            }
+        },
     }
     .ok_or(ApiError::unauthorized("invalid_link"))?;
+    if let (Some(username), Some(secret)) = (s.username.as_deref(), s.secret.as_deref()) {
+        crate::signup::provision(st, id, username, &s.email, secret).await;
+    }
     let via = match &s.provider {
         Some(p) if same_browser => p.as_str(),
         _ => "email",
@@ -976,6 +979,7 @@ pub async fn verify_email(
         .await?
         .ok_or(ApiError::bad("token_invalid"))?;
     accounts::mark_email_verified(&st.pg, id).await?;
+    crate::signup::after_verification(&st, id).await;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -1050,6 +1054,8 @@ pub async fn reset_confirm(
     }
     accounts::set_password(&st.pg, id, &password::hash(&b.password)).await?;
     accounts::mark_email_verified(&st.pg, id).await?;
+    // Game accounts that still wait for the address carry the old password: drop them (the player makes them by hand).
+    let _ = accounts::take_signup_secret(&st.pg, id).await;
     audit_bg(&st, Some(id), "auth.password_reset", ip, json!({}));
     Ok(StatusCode::NO_CONTENT)
 }

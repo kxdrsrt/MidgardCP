@@ -258,6 +258,7 @@ mod tests {
             status: None,
             timezone: None,
             enabled: true,
+            signup_game_account: true,
         };
         let realms = vec![RealmPools::connect_lazy(&realm).unwrap()];
         let key = midgard_core::secret::SecretKey::from_base64(

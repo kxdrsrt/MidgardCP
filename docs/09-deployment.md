@@ -207,6 +207,18 @@ Hinweise:
 - Realm-Daten ohne Mount: Quelle `git` mit einem nur lesenden Token für genau das eine Repository.
 - Updates: neues Image-Tag setzen oder „Deploy“ (zieht `MIDGARD_IMAGE` neu); Migrationen laufen beim Start.
 
+## 4b. Master-Konto und Wegwerf-Adressen
+
+Jede Registrierung (Formular, Discord/Google/Apple, Steam) fragt Benutzername und Passwort (und Geschlecht) ab; der Name (4–23 Zeichen,
+`A-Z a-z 0-9 _`) ist der Login-Name des Master-Kontos und der Name der Spielkonten. Sobald die E-Mail-Adresse bestätigt ist, entsteht je Realm mit
+`signup_game_account = true` (Standard) ein Spielkonto mit diesem Namen und dem Master-Passwort (oder einem eigenen Spiel-Passwort, wenn das Master-Passwort
+nicht zu rAthena passt: 6–23 druckbare ASCII-Zeichen). Bis dahin wartet das Passwort mit dem Server-Schlüssel versiegelt in `account.signup_secret`;
+ein Realm ohne Schreibzugriff oder mit schon vergebenem Namen wird übersprungen (Spielkonto per Hand anlegen). Ein freier Name wird gegen MidgardCP **und**
+alle betroffenen Realms geprüft. Anmeldung geht mit Adresse oder Benutzername. Ältere Konten haben keinen Benutzernamen.
+
+`[security]`: `block_disposable_email` (Standard an; eingebaute Liste mit rund 10 000 Wegwerf-Domains aus disposable-email-domains, CC0),
+`email_domain_block = ["spam.example"]` (auch Subdomains), `email_domain_allow = ["mail.tm"]` (Ausnahmen). Gilt bei jeder Registrierung und bei Adressen von Providern.
+
 ## 4a. Anmeldung für andere Seiten (SSO, z. B. Forum)
 
 MidgardCP ist auf Wunsch der OAuth-2.0-Anbieter für eigene Seiten (Authorization-Code-Flow, PKCE S256). Wer ein MidgardCP-Konto mit bestätigter

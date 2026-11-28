@@ -21,7 +21,7 @@ OpenThorPatcher are optional modules.
 ## Features
 
 **Accounts and security**
-- One web account per player, any number of game accounts on any number of realms, with a realm switcher.
+- One master account per player (user name + password): signing up also creates a game account with the same name in every realm as soon as the e-mail address is confirmed; more game accounts can be added. Addresses of throw-away mail services are refused.
 - Sign in with e-mail and password, a magic link or e-mail code, Discord (optionally members of your Discord server
   only), Google, Apple or Steam. 2FA with TOTP and recovery codes, passkeys (WebAuthn).
 - Both rAthena password modes (plain and `use_MD5_passwords`), chosen per realm; `realm probe` warns when the setting

@@ -13,9 +13,7 @@ use utoipa::ToSchema;
 
 use super::admin::rfc3339;
 use super::auth::mail_allowed;
-use super::{
-    ApiError, ApiResult, Authed, ClientIp, Limits, Problem, check_display_name, check_email, locale,
-};
+use super::{ApiError, ApiResult, Authed, ClientIp, Limits, Problem, check_email, locale};
 use crate::app::AppState;
 use crate::oauth::{self, PENDING_COOKIE, PENDING_LABEL, Pending};
 
@@ -25,7 +23,7 @@ const ERR: &str = "application/problem+json";
 pub struct AuthOptions {
     /// Providers to show as buttons: `discord`, `google`, `apple`, `steam`.
     providers: Vec<String>,
-    /// Sign-in and sign-up with a link (and code) by e-mail.
+    /// Sign-in with a link (and code) by e-mail (a sign-up always asks for a user name and a password).
     email_link: bool,
     /// New accounts can be made.
     registration: bool,
@@ -122,19 +120,34 @@ pub async fn unlink(
 #[derive(Serialize, ToSchema)]
 pub struct PendingView {
     provider: String,
-    /// Suggested display name from the provider.
-    name: Option<String>,
+    /// Suggested user name from the provider's name (letters, digits and `_`, at least 4); may be missing.
+    suggested_username: Option<String>,
+    /// The provider's confirmed address: the sign-up asks for none and needs no mail. Missing (Steam, unconfirmed): the
+    /// sign-up asks for an address and mails a link.
+    email: Option<String>,
 }
 
-/// The sign-up that waits for an e-mail address (after Steam), if any.
+/// A name from the provider turned into a user name, if one results.
+fn suggest_username(name: Option<&str>) -> Option<String> {
+    let s: String = name?
+        .chars()
+        .map(|c| if c.is_whitespace() { '_' } else { c })
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '_')
+        .take(23)
+        .collect();
+    midgard_rathena::accounts::check_userid(&s).ok().map(|()| s)
+}
+
+/// The sign-up that waits for a user name and password (every new person coming from a provider), if any.
 #[utoipa::path(get, path = "/auth/oauth/pending", tag = "auth", operation_id = "oauth_pending",
     responses((status = OK, body = PendingView, description = "Waiting"),
         (status = NOT_FOUND, body = Problem, content_type = ERR, description = "Nothing waiting (or expired)")))]
 pub async fn pending(State(st): State<AppState>, jar: CookieJar) -> ApiResult<Json<PendingView>> {
     let p = read_pending(&st, &jar).ok_or_else(ApiError::not_found)?;
     Ok(Json(PendingView {
+        suggested_username: suggest_username(p.name.as_deref()),
         provider: p.provider,
-        name: p.name,
+        email: p.email,
     }))
 }
 
@@ -145,21 +158,30 @@ fn read_pending(st: &AppState, jar: &CookieJar) -> Option<Pending> {
 
 #[derive(Deserialize, ToSchema)]
 pub struct CompleteBody {
-    email: String,
-    display_name: String,
+    /// Needed only if the provider gave no confirmed address.
+    #[serde(default)]
+    email: Option<String>,
+    username: String,
+    password: String,
+    #[serde(default)]
+    sex: Option<String>,
+    #[serde(default)]
+    game_password: Option<String>,
     #[serde(default)]
     locale: Option<String>,
 }
 
-/// Finishes a sign-up after a provider without a (confirmed) e-mail address, such as Steam: mails a link and code to
-/// the address; the account is made when one of them is used, with the provider linked only if that happens in this
-/// browser (a cookie set here). Always 202: an address with an account gets a sign-in mail instead, and nothing
-/// is linked to it.
+/// Finishes a sign-up that came from a provider: the person chooses the master account's user name and password.
+/// With a confirmed provider address the account is made at once and the person is signed in (200, session). Without
+/// one (Steam) a link and code go to the address given; the account is made when one is used, with the provider linked
+/// only if that happens in this browser (a cookie set here) and answered 202.
 #[utoipa::path(post, path = "/auth/oauth/complete", tag = "auth", operation_id = "oauth_complete", request_body = CompleteBody,
-    responses((status = ACCEPTED, description = "Mail sent (finish with `/auth/magic` or `/auth/login-code`)"),
+    responses((status = OK, body = super::auth::SessionView, description = "Account made, signed in"),
+        (status = ACCEPTED, description = "Mail sent (finish with `/auth/magic` or `/auth/login-code`)"),
         (status = NOT_FOUND, body = Problem, content_type = ERR, description = "Nothing waiting (or expired)"),
         (status = FORBIDDEN, body = Problem, content_type = ERR, description = "`registration_closed`"),
-        (status = UNPROCESSABLE_ENTITY, body = Problem, content_type = ERR, description = "`email_invalid`, `display_name_invalid`"),
+        (status = CONFLICT, body = Problem, content_type = ERR, description = "`username_taken`, `account_exists`"),
+        (status = UNPROCESSABLE_ENTITY, body = Problem, content_type = ERR, description = "`email_invalid`, `email_disposable`, `username_invalid`, `username_reserved`, `game_password_required`, … or a password policy code"),
         (status = TOO_MANY_REQUESTS, body = Problem, content_type = ERR, description = "Rate limit")))]
 pub async fn complete(
     State(st): State<AppState>,
@@ -172,9 +194,54 @@ pub async fn complete(
     if !st.api.config.security.open_registration {
         return Err(ApiError::forbidden("registration_closed"));
     }
-    let email = check_email(&b.email)?.to_ascii_lowercase();
-    let name = check_display_name(&b.display_name)?;
+    let name = crate::signup::check_username(&st, &b.username).await?;
+    midgard_core::password::check_policy(&b.password).map_err(ApiError::bad)?;
+    let secret = crate::signup::prepare(
+        &st,
+        &b.password,
+        b.game_password.as_deref(),
+        b.sex.as_deref(),
+    )?;
+    let loc = locale(b.locale.as_deref());
+    let hash = midgard_core::password::hash(&b.password);
     let jar = jar.remove(oauth::removal(PENDING_COOKIE, "/"));
+
+    if let Some(email) = p.email.as_deref() {
+        crate::signup::check_signup_email(&st, email)?;
+        if accounts::by_email(&st.pg, email).await?.is_some() {
+            return Err(ApiError::conflict("account_exists"));
+        }
+        let id = identity::create_account(
+            &st.pg,
+            email,
+            true,
+            &name,
+            loc,
+            &p.provider,
+            &p.subject,
+            p.provider_email.as_deref(),
+            Some((&name, &hash)),
+        )
+        .await?
+        .ok_or_else(|| ApiError::conflict("account_exists"))?;
+        if let Some(sealed) = secret.as_deref() {
+            crate::signup::provision(&st, id, &name, email, sealed).await;
+        }
+        super::auth::audit_bg(
+            &st,
+            Some(id),
+            "account.registered",
+            ip,
+            json!({ "via": p.provider }),
+        );
+        oauth::notify_registration(&st, id, &name);
+        let account = super::auth::reload(&st, id).await?;
+        let (jar, body) = super::auth::start_session(&st, jar, &account, true, ip).await?;
+        return Ok((jar, body).into_response());
+    }
+
+    let email = check_email(b.email.as_deref().unwrap_or(""))?.to_ascii_lowercase();
+    crate::signup::check_signup_email(&st, &email)?;
     // The provider is linked only where the link or code is used in this browser (finish_signup).
     let (bind, bind_hash) = super::auth::new_signup_bind(&st);
     let jar = jar.add(oauth::cookie(
@@ -190,8 +257,13 @@ pub async fn complete(
             &st,
             &email,
             &name,
-            locale(b.locale.as_deref()),
+            loc,
             Some((&p.provider, &p.subject, &bind_hash)),
+            Some(midgard_store::login_code::SignupMaster {
+                username: &name,
+                password_hash: &hash,
+                secret: secret.as_deref(),
+            }),
         )
         .await?;
     }

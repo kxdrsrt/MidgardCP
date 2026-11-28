@@ -82,6 +82,12 @@ pub struct Pending {
     pub provider: String,
     pub subject: String,
     pub name: Option<String>,
+    /// The provider's confirmed address (the sign-up then needs no mail), if it gave one.
+    #[serde(default)]
+    pub email: Option<String>,
+    /// The provider's own address as it was given (kept on the identity).
+    #[serde(default)]
+    pub provider_email: Option<String>,
     pub exp: u64,
 }
 
@@ -424,11 +430,7 @@ pub async fn callback(
             return (jar, fail(&page, code, &provider)).into_response();
         }
     };
-    let lang = headers
-        .get(header::ACCEPT_LANGUAGE)
-        .and_then(|v| v.to_str().ok())
-        .map(|s| s.chars().take(2).collect::<String>());
-    match finish(&st, jar, ClientIp(ip), flow, identity, lang.as_deref()).await {
+    match finish(&st, jar, ClientIp(ip), flow, identity).await {
         Ok(r) => r,
         Err(e) => {
             tracing::warn!(provider = %provider, "sign-in with a provider: {}", e.code());
@@ -449,29 +451,12 @@ fn jar_value(headers: &HeaderMap, name: &str) -> Option<String> {
         .map(|(_, v)| v.to_owned())
 }
 
-fn display_name(name: Option<&str>) -> String {
-    let n: String = name
-        .unwrap_or("")
-        .chars()
-        .filter(|c| !c.is_control())
-        .take(32)
-        .collect::<String>()
-        .trim()
-        .to_owned();
-    if n.chars().count() >= 2 {
-        n
-    } else {
-        "Player".to_owned()
-    }
-}
-
 async fn finish(
     st: &AppState,
     jar: CookieJar,
     ip: ClientIp,
     flow: Flow,
     id: Identity,
-    lang: Option<&str>,
 ) -> crate::api::ApiResult<Response> {
     let owner = identity::account_for(
         &st.pg,
@@ -562,55 +547,33 @@ async fn finish(
                     (jar, fail("/login", "registration_closed", id.provider)).into_response()
                 );
             }
+            // A new person: the master account needs a user name and a password first (the sign-up page asks for them).
             let email = id
                 .email
                 .as_deref()
                 .filter(|_| id.email_verified)
-                .and_then(|e| crate::api::check_email(e).ok());
-            let Some(email) = email else {
-                let pending = Pending {
-                    provider: id.provider.to_owned(),
-                    subject: id.subject.clone(),
-                    name: id.name.clone(),
-                    exp: now() + PENDING_SECS,
-                };
-                let value = seal(st, PENDING_LABEL, &pending);
-                let jar = jar.add(cookie(st, PENDING_COOKIE, value, "/", PENDING_SECS, false));
-                return Ok((
-                    jar,
-                    go(&format!("/oauth/complete?provider={}", id.provider)),
-                )
-                    .into_response());
-            };
-            if accounts::by_email(&st.pg, &email).await?.is_some() {
+                .and_then(|e| crate::api::check_email(e).ok())
+                .map(|e| e.to_ascii_lowercase());
+            if let Some(email) = &email
+                && accounts::by_email(&st.pg, email).await?.is_some()
+            {
                 return Ok((jar, fail("/login", "account_exists", id.provider)).into_response());
             }
-            let name = display_name(id.name.as_deref());
-            let Some(account_id) = identity::create_account(
-                &st.pg,
-                &email,
-                true,
-                &name,
-                crate::api::locale(lang),
-                id.provider,
-                &id.subject,
-                id.email.as_deref(),
-            )
-            .await?
-            else {
-                return Ok((jar, fail("/login", "oauth_failed", id.provider)).into_response());
+            let pending = Pending {
+                provider: id.provider.to_owned(),
+                subject: id.subject.clone(),
+                name: id.name.clone(),
+                email,
+                provider_email: id.email.clone(),
+                exp: now() + PENDING_SECS,
             };
-            crate::api::auth::audit_bg(
-                st,
-                Some(account_id),
-                "account.registered",
-                ip,
-                json!({ "via": id.provider }),
-            );
-            notify_registration(st, account_id, &name);
-            let account = crate::api::auth::reload(st, account_id).await?;
-            let (jar, _) = crate::api::auth::start_session(st, jar, &account, true, ip).await?;
-            Ok((jar, go("/me")).into_response())
+            let value = seal(st, PENDING_LABEL, &pending);
+            let jar = jar.add(cookie(st, PENDING_COOKIE, value, "/", PENDING_SECS, false));
+            Ok((
+                jar,
+                go(&format!("/oauth/complete?provider={}", id.provider)),
+            )
+                .into_response())
         }
     }
 }

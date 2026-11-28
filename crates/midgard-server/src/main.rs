@@ -19,6 +19,7 @@ mod paypal;
 mod preview;
 mod realm_data;
 mod s3;
+mod signup;
 mod spa;
 mod sso;
 mod status;

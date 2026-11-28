@@ -159,7 +159,7 @@ impl Env {
         let (s, b) = c
             .post(
                 "/auth/register",
-                json!({ "email": email, "display_name": name, "password": password }),
+                json!({ "email": email, "username": username_for(name), "password": password }),
             )
             .await;
         assert_eq!(s, StatusCode::ACCEPTED, "{b}");
@@ -196,6 +196,18 @@ impl Env {
             .execute(&self.my_admin)
             .await;
     }
+}
+
+/// A user name that passes the master account rules (4–23 letters, digits, `_`) made from a test's display name.
+fn username_for(name: &str) -> String {
+    let mut u: String = name
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '_')
+        .collect();
+    while u.len() < 4 {
+        u.push('x');
+    }
+    u
 }
 
 /// A browser: keeps the session cookie and the CSRF token.
@@ -338,14 +350,14 @@ async fn setup_creates_exactly_one_admin() {
 async fn register_verify_and_create_a_game_account_that_rathena_accepts() {
     let Some(env) = Env::new().await else { return };
     let mut c = env.client();
-    let (s, b) = c.post("/auth/register", json!({ "email": "player@cp.test", "display_name": "Player", "password": "player password 1", "locale": "de" })).await;
+    let (s, b) = c.post("/auth/register", json!({ "email": "player@cp.test", "username": "Player", "password": "player password 1", "sex": "F", "locale": "de" })).await;
     assert_eq!(
         (s, b["status"].as_str()),
         (StatusCode::ACCEPTED, Some("check_mail")),
         "{b}"
     );
     assert!(c.cookie.is_none(), "registration does not sign in");
-    let (s, b) = c.post("/auth/register", json!({ "email": "PLAYER@cp.test", "display_name": "Twin", "password": "other password 1" })).await;
+    let (s, b) = c.post("/auth/register", json!({ "email": "PLAYER@cp.test", "username": "Twin_user", "password": "other password 1" })).await;
     assert_eq!(
         (s, b["status"].as_str()),
         (StatusCode::ACCEPTED, Some("check_mail")),
@@ -357,6 +369,49 @@ async fn register_verify_and_create_a_game_account_that_rathena_accepts() {
             .await
             .unwrap();
     assert_eq!(n, 1, "e-mail addresses are case-insensitive");
+
+    // The rules for the master account: free name, a real address, a password the game accepts.
+    for (body, code) in [
+        (
+            json!({ "email": "other@cp.test", "username": "player", "password": "player password 1" }),
+            "username_taken",
+        ),
+        (
+            json!({ "email": "other@cp.test", "username": "Admin", "password": "player password 1" }),
+            "username_reserved",
+        ),
+        (
+            json!({ "email": "other@cp.test", "username": "ab", "password": "player password 1" }),
+            "username_invalid",
+        ),
+        (
+            json!({ "email": "other@cp.test", "username": "Bad Name", "password": "player password 1" }),
+            "username_invalid",
+        ),
+        (
+            json!({ "email": "other@mail.tm", "username": "Other_one", "password": "player password 1" }),
+            "email_disposable",
+        ),
+        (
+            json!({ "email": "other@EmailOnDeck.com", "username": "Other_one", "password": "player password 1" }),
+            "email_disposable",
+        ),
+        (
+            json!({ "email": "other@cp.test", "username": "Other_one", "password": "player password 1", "sex": "X" }),
+            "sex_invalid",
+        ),
+        (
+            json!({ "email": "other@cp.test", "username": "Other_one", "password": "a master password that is far too long for the game" }),
+            "game_password_required",
+        ),
+    ] {
+        let (s, b) = c.post("/auth/register", body.clone()).await;
+        assert!(s.is_client_error(), "{body}: {s}");
+        assert_eq!(b["code"].as_str(), Some(code), "{body}: {b}");
+    }
+    let (s, b) = c.post("/auth/register", json!({ "email": "long@cp.test", "username": "Long_pass", "password": "a master password that is far too long for the game", "game_password": "ingame88" })).await;
+    assert_eq!(s, StatusCode::ACCEPTED, "{b}");
+
     let (s, b) = c
         .post(
             "/auth/login",
@@ -365,6 +420,15 @@ async fn register_verify_and_create_a_game_account_that_rathena_accepts() {
         .await;
     assert_eq!(s, StatusCode::OK, "{b}");
     assert_eq!(b["account"]["email_verified"], false);
+    assert_eq!(b["account"]["username"], "Player");
+    let (s, b) = env
+        .client()
+        .post(
+            "/auth/login",
+            json!({ "email": "PLAYER", "password": "player password 1" }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "sign in with the user name: {b}");
 
     let create = json!({ "userid": "Player01", "password": "ingame77", "sex": "F" });
     let (s, b) = c.post("/me/realms/hr/game-accounts", create.clone()).await;
@@ -372,6 +436,11 @@ async fn register_verify_and_create_a_game_account_that_rathena_accepts() {
         (s, b["code"].as_str()),
         (StatusCode::FORBIDDEN, Some("email_not_verified"))
     );
+    let before: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM login WHERE userid = 'Player'")
+        .fetch_one(&env.my)
+        .await
+        .unwrap();
+    assert_eq!(before, 0, "no game account before the address is confirmed");
 
     let id: uuid::Uuid =
         sqlx::query_scalar("SELECT id FROM account WHERE email = 'player@cp.test'")
@@ -395,30 +464,71 @@ async fn register_verify_and_create_a_game_account_that_rathena_accepts() {
         "tokens work once"
     );
 
-    let (s, b) = c.post("/me/realms/hr/game-accounts", create.clone()).await;
-    assert_eq!(s, StatusCode::CREATED, "{b}");
-    // What rAthena's login server compares with use_MD5_passwords: yes.
+    // The confirmed address made the game account: same name, the master password, the chosen gender.
     let (pass, sex, group): (String, String, i32) = sqlx::query_as(
-        "SELECT user_pass, CAST(sex AS CHAR), group_id FROM login WHERE userid = 'Player01'",
+        "SELECT user_pass, CAST(sex AS CHAR), group_id FROM login WHERE userid = 'Player'",
     )
     .fetch_one(&env.my)
     .await
     .unwrap();
     assert_eq!(
         pass,
-        midgard_rathena::password::hash(midgard_core::PasswordScheme::Md5, "ingame77")
+        midgard_rathena::password::hash(midgard_core::PasswordScheme::Md5, "player password 1")
     );
     assert_eq!((sex.as_str(), group), ("F", 0));
+    let (s, list) = c.get("/me/realms/hr/game-accounts").await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(list.as_array().unwrap().len(), 1, "{list}");
+    assert_eq!(list[0]["userid"], "Player");
+    assert_eq!(list[0]["created_by_cp"], true);
+    let waiting: Option<Vec<u8>> =
+        sqlx::query_scalar("SELECT signup_secret FROM account WHERE id = $1")
+            .bind(id)
+            .fetch_one(&env.pg)
+            .await
+            .unwrap();
+    assert!(waiting.is_none(), "the sealed password is gone");
+
+    // A separate game password is used as given.
+    let lid: uuid::Uuid = sqlx::query_scalar("SELECT id FROM account WHERE email = 'long@cp.test'")
+        .fetch_one(&env.pg)
+        .await
+        .unwrap();
+    let t = midgard_store::accounts::email_token(&env.pg, lid, "verify", 1)
+        .await
+        .unwrap();
+    assert_eq!(
+        env.client()
+            .post("/auth/verify-email", json!({ "token": t }))
+            .await
+            .0,
+        StatusCode::NO_CONTENT
+    );
+    let pass: String = sqlx::query_scalar("SELECT user_pass FROM login WHERE userid = 'Long_pass'")
+        .fetch_one(&env.my)
+        .await
+        .unwrap();
+    assert_eq!(
+        pass,
+        midgard_rathena::password::hash(midgard_core::PasswordScheme::Md5, "ingame88")
+    );
+
+    // More game accounts by hand still work; the name is taken for good.
+    let (s, b) = c.post("/me/realms/hr/game-accounts", create.clone()).await;
+    assert_eq!(s, StatusCode::CREATED, "{b}");
     assert_eq!(
         c.post("/me/realms/hr/game-accounts", create).await.0,
         StatusCode::CONFLICT,
         "name taken"
     );
-
-    let (s, list) = c.get("/me/realms/hr/game-accounts").await;
-    assert_eq!(s, StatusCode::OK);
-    assert_eq!(list[0]["userid"], "Player01");
-    assert_eq!(list[0]["created_by_cp"], true);
+    let (_, b) = env
+        .client()
+        .post("/auth/register", json!({ "email": "late@cp.test", "username": "player", "password": "player password 1" }))
+        .await;
+    assert_eq!(
+        b["code"], "username_taken",
+        "a game account holds the name too"
+    );
     assert_eq!(
         c.get("/me/realms/nope/game-accounts").await.0,
         StatusCode::NOT_FOUND
@@ -5430,24 +5540,33 @@ fn link_and_code(env: &Env, to: &str) -> (String, String) {
 }
 
 #[tokio::test]
-async fn email_link_sign_up_sign_in_and_code_fallback() {
+async fn email_link_sign_in_and_code_fallback() {
     let Some(env) = Env::with_toml("", "").await else {
         return;
     };
-    // Sign-up by link: nothing exists until the link is used; then signed in, address confirmed, no password.
+    // Passwordless sign-up by link is gone (a master account needs a name and a password first).
     let mut c = env.client();
+    assert_eq!(
+        c.post(
+            "/auth/email-signup",
+            json!({ "email": "x@cp.test", "display_name": "Xavier" })
+        )
+        .await
+        .0,
+        StatusCode::METHOD_NOT_ALLOWED
+    );
+    // A confirmed account without a password (what an older provider sign-up left behind) signs in by link.
+    midgard_store::accounts::create_passwordless(&env.pg, "nora@cp.test", "Nora", "en")
+        .await
+        .unwrap()
+        .unwrap();
     let (s, _) = c
         .post(
-            "/auth/email-signup",
-            json!({ "email": "Nora@cp.test", "display_name": "Nora" }),
+            "/auth/login-code/request",
+            json!({ "email": "Nora@cp.test" }),
         )
         .await;
     assert_eq!(s, StatusCode::ACCEPTED);
-    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM account WHERE email = 'nora@cp.test'")
-        .fetch_one(&env.pg)
-        .await
-        .unwrap();
-    assert_eq!(n, 0);
     let (token, code) = link_and_code(&env, "nora@cp.test");
     assert_eq!(code.len(), 6);
     let (s, b) = c.post("/auth/magic", json!({ "token": token })).await;
@@ -5534,12 +5653,14 @@ async fn email_link_sign_up_sign_in_and_code_fallback() {
         "invalid_link"
     );
 
-    // Sign-up with the code instead (the mail was read on another device).
+    // The code works on another device than the one that asked.
     let mut d = env.client();
+    env.signup("otto@cp.test", "Otto", "otto password 1", true)
+        .await;
     assert_eq!(
         d.post(
-            "/auth/email-signup",
-            json!({ "email": "otto@cp.test", "display_name": "Otto" })
+            "/auth/login-code/request",
+            json!({ "email": "otto@cp.test" })
         )
         .await
         .0,
@@ -5556,35 +5677,6 @@ async fn email_link_sign_up_sign_in_and_code_fallback() {
         (s, &b["account"]["display_name"]),
         (StatusCode::OK, &json!("Otto")),
         "{b}"
-    );
-
-    // An address with an account gets a sign-in link instead (same answer, nothing new is made).
-    let mut e = env.client();
-    assert_eq!(
-        e.post(
-            "/auth/email-signup",
-            json!({ "email": "nora@cp.test", "display_name": "Someone" })
-        )
-        .await
-        .0,
-        StatusCode::ACCEPTED
-    );
-    let subject = env
-        .mails
-        .lock()
-        .unwrap()
-        .iter()
-        .rev()
-        .find(|(t, _, _)| t == "nora@cp.test")
-        .unwrap()
-        .1
-        .clone();
-    assert!(subject.starts_with("Sign in"), "{subject}");
-    let (token, _) = link_and_code(&env, "nora@cp.test");
-    let (s, b) = e.post("/auth/magic", json!({ "token": token })).await;
-    assert_eq!(
-        (s, &b["account"]["display_name"]),
-        (StatusCode::OK, &json!("Nora"))
     );
 
     // Sign-in link for an existing account; the code works as the fallback.
@@ -5888,6 +5980,56 @@ impl Browser {
         to
     }
 
+    /// The sign-up page's request after a provider: user name and password of the new master account.
+    async fn complete(&self, env: &Env, body: Value) -> (StatusCode, Value, Vec<String>) {
+        let cookie = self
+            .cookies
+            .iter()
+            .map(|(k, v)| format!("{k}={v}"))
+            .collect::<Vec<_>>()
+            .join("; ");
+        let (s, _, cookies, json) = raw_json(
+            env,
+            Method::POST,
+            "/api/v1/auth/oauth/complete",
+            &cookie,
+            &body.to_string(),
+        )
+        .await;
+        (s, json, cookies)
+    }
+
+    /// Signs in with a provider as a new person and finishes the sign-up; returns the session.
+    async fn sign_up(
+        &mut self,
+        env: &Env,
+        idp: &std::sync::Mutex<MockIdp>,
+        provider: &str,
+        username: &str,
+    ) -> Value {
+        assert_eq!(
+            self.sign_in(env, idp, provider, "login").await,
+            format!("/oauth/complete?provider={provider}")
+        );
+        let (s, b, cookies) = self
+            .complete(
+                env,
+                json!({ "username": username, "password": "provider password 1" }),
+            )
+            .await;
+        assert_eq!(s, StatusCode::OK, "{b}");
+        for c in cookies {
+            if let Some((k, v)) = c.split_once('=') {
+                if v.is_empty() {
+                    self.cookies.remove(k);
+                } else {
+                    self.cookies.insert(k.to_string(), v.to_string());
+                }
+            }
+        }
+        b
+    }
+
     /// The session the browser holds now, as `/auth/session` sees it.
     async fn session(&self, env: &Env) -> Value {
         let mut c = env.client();
@@ -5932,7 +6074,42 @@ async fn sign_in_with_providers() {
         m.discord_user = json!({ "id": "111", "username": "dina", "global_name": "Dina", "email": "dina@cp.test", "verified": true });
     });
     let mut dina = Browser::new();
-    assert_eq!(dina.sign_in(&env, &idp, "discord", "login").await, "/me");
+    // First time: the master account's user name and password are asked for, then she is in.
+    assert_eq!(
+        dina.sign_in(&env, &idp, "discord", "login").await,
+        "/oauth/complete?provider=discord"
+    );
+    let (s, b, _) = dina
+        .complete(
+            &env,
+            json!({ "username": "ab", "password": "dina password 1" }),
+        )
+        .await;
+    assert_eq!(
+        (s, b["code"].as_str()),
+        (StatusCode::UNPROCESSABLE_ENTITY, Some("username_invalid"))
+    );
+    let (s, b, _) = dina
+        .complete(&env, json!({ "username": "Dina_cp", "password": "short" }))
+        .await;
+    assert!(s.is_client_error(), "a weak password is refused: {b}");
+    let (s, b, cookies) = dina
+        .complete(
+            &env,
+            json!({ "username": "Dina_cp", "password": "dina password 1" }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{b}");
+    assert_eq!(b["account"]["username"], "Dina_cp");
+    for c in cookies {
+        if let Some((k, v)) = c.split_once('=') {
+            if v.is_empty() {
+                dina.cookies.remove(k);
+            } else {
+                dina.cookies.insert(k.to_string(), v.to_string());
+            }
+        }
+    }
     let s = dina.session(&env).await;
     assert_eq!(
         (
@@ -5945,8 +6122,17 @@ async fn sign_in_with_providers() {
             &json!(true),
             &json!("dina@cp.test"),
             &json!(true),
-            &json!(false)
+            &json!(true)
         )
+    );
+    // The same name serves as login name and game account name.
+    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM login WHERE userid = 'Dina_cp'")
+        .fetch_one(&env.my)
+        .await
+        .unwrap();
+    assert_eq!(
+        n, 1,
+        "the game account is made at once (the provider confirmed the address)"
     );
     let mut again = Browser::new();
     assert_eq!(again.sign_in(&env, &idp, "discord", "login").await, "/me");
@@ -6079,11 +6265,11 @@ async fn sign_in_with_providers() {
         &|m| m.claims = json!({ "iss": "https://appleid.apple.com", "aud": "com.cp.web", "sub": "a-1", "email": "x7@privaterelay.appleid.com", "email_verified": "true", "exp": 4102444800u64 }),
     );
     let mut ap = Browser::new();
-    assert_eq!(ap.sign_in(&env, &idp, "apple", "login").await, "/me");
+    ap.sign_up(&env, &idp, "apple", "Anna_Apple").await;
     assert_eq!(idp.lock().unwrap().apple_secret_ok, Some(true));
     assert_eq!(
         ap.session(&env).await["account"]["display_name"],
-        "Anna Apple"
+        "Anna_Apple"
     );
 
     // Steam shares no address: sign-up asks for one, then Steam signs in.
@@ -6099,7 +6285,7 @@ async fn sign_in_with_providers() {
         "/oauth/complete?provider=steam"
     );
     let pending_cookie = st.cookies.get("midgard_oauth_pending").cloned().unwrap();
-    let complete = |email: &str| {
+    let complete = |email: &str, username: &str| {
         let mut req = Request::builder()
             .method(Method::POST)
             .uri("/api/v1/auth/oauth/complete")
@@ -6110,7 +6296,8 @@ async fn sign_in_with_providers() {
                 format!("midgard_oauth_pending={pending_cookie}"),
             )
             .body(Body::from(
-                json!({ "email": email, "display_name": "Steamy" }).to_string(),
+                json!({ "email": email, "username": username, "password": "steam password 1" })
+                    .to_string(),
             ))
             .unwrap();
         req.extensions_mut().insert(ConnectInfo(SocketAddr::new(
@@ -6121,7 +6308,7 @@ async fn sign_in_with_providers() {
     };
     // An address with an account: its owner gets a sign-in mail; nothing is made or linked.
     assert_eq!(
-        complete("anna@cp.test").await.unwrap().status(),
+        complete("anna@cp.test", "Steamy").await.unwrap().status(),
         StatusCode::ACCEPTED
     );
     let (subject, body) = {
@@ -6137,7 +6324,10 @@ async fn sign_in_with_providers() {
     // Pre-account hijacking: the attacker types the victim's address. The victim finishes in their own browser and
     // gets a plain account; the attacker's Steam ID is not linked to it.
     assert_eq!(
-        complete("victim@cp.test").await.unwrap().status(),
+        complete("victim@cp.test", "Victim_one")
+            .await
+            .unwrap()
+            .status(),
         StatusCode::ACCEPTED
     );
     let (token, _) = link_and_code(&env, "victim@cp.test");
@@ -6155,7 +6345,7 @@ async fn sign_in_with_providers() {
         "/oauth/complete?provider=steam"
     );
     // The real sign-up: link (or code) used in the browser that asked for it; Steam is linked.
-    let res = complete("steamy@cp.test").await.unwrap();
+    let res = complete("steamy@cp.test", "Steamy").await.unwrap();
     assert_eq!(res.status(), StatusCode::ACCEPTED);
     let bind = res
         .headers()
@@ -6215,8 +6405,9 @@ async fn sign_in_with_providers() {
         .post("/auth/magic", json!({ "token": token }))
         .await;
     assert_eq!(b["account"]["email"], "anna@cp.test");
-    // Mail sign-in needs a confirmed address; without one, Steam is Steamy's only way in and stays linked.
-    sqlx::query("UPDATE account SET email_verified_at = NULL WHERE email = 'steamy@cp.test'")
+    // Mail sign-in needs a confirmed address; without one (and without a password), Steam is Steamy's only way in and
+    // stays linked.
+    sqlx::query("UPDATE account SET email_verified_at = NULL, password_hash = NULL WHERE email = 'steamy@cp.test'")
         .execute(&env.pg)
         .await
         .unwrap();
@@ -10690,6 +10881,49 @@ async fn raw(
     (status, location, cookies, json)
 }
 
+/// Like [`raw`] with a JSON body (and the header the API wants from pages without a CSRF token).
+async fn raw_json(
+    env: &Env,
+    method: Method,
+    uri: &str,
+    cookie: &str,
+    body: &str,
+) -> (StatusCode, String, Vec<String>, Value) {
+    let mut req = Request::builder()
+        .method(method)
+        .uri(uri)
+        .header(header::CONTENT_TYPE, "application/json")
+        .header("x-midgardcp", "1");
+    if !cookie.is_empty() {
+        req = req.header(header::COOKIE, cookie);
+    }
+    let mut req = req.body(Body::from(body.to_owned())).unwrap();
+    req.extensions_mut().insert(ConnectInfo(SocketAddr::new(
+        "10.8.8.9".parse().unwrap(),
+        4000,
+    )));
+    let res = env.app.clone().oneshot(req).await.unwrap();
+    let status = res.status();
+    let location = res
+        .headers()
+        .get(header::LOCATION)
+        .map(|l| l.to_str().unwrap().to_string())
+        .unwrap_or_default();
+    let cookies = res
+        .headers()
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .map(|v| v.to_str().unwrap().split(';').next().unwrap().to_string())
+        .collect();
+    let bytes = res.into_body().collect().await.unwrap().to_bytes();
+    (
+        status,
+        location,
+        cookies,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
+}
+
 fn query_param(url: &str, key: &str) -> String {
     let q = url.split_once('?').map(|(_, q)| q).unwrap_or_default();
     q.split('&')
@@ -10850,7 +11084,7 @@ async fn sso_provider_signs_people_in_to_the_forum() {
     .await;
     assert_eq!(s, StatusCode::OK, "{u}");
     assert_eq!(u["email"], "anna@cp.test");
-    assert_eq!(u["name"], "Anna Beispiel");
+    assert_eq!(u["name"], "AnnaBeispiel");
     assert_eq!(u["email_verified"], true);
     let handle = u["handle"].as_str().unwrap();
     assert!(handle.starts_with("bro-") && handle.len() == 16, "{handle}");
@@ -10941,5 +11175,52 @@ async fn sso_provider_signs_people_in_to_the_forum() {
     )
     .await;
     assert_eq!(query_param(&loc, "error"), "invalid_request");
+    env.drop().await;
+}
+
+#[tokio::test]
+async fn a_realm_can_skip_the_game_account_at_sign_up() {
+    let Some(env) = Env::with_realm("signup_game_account = false").await else {
+        return;
+    };
+    let long = "a master password that is far too long for the game";
+    let (s, b) = env
+        .client()
+        .post(
+            "/auth/register",
+            json!({ "email": "solo@cp.test", "username": "Solo_one", "password": long }),
+        )
+        .await;
+    assert_eq!(
+        s,
+        StatusCode::ACCEPTED,
+        "no game password needed without game accounts: {b}"
+    );
+    let id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM account WHERE email = 'solo@cp.test'")
+        .fetch_one(&env.pg)
+        .await
+        .unwrap();
+    let waiting: Option<Vec<u8>> =
+        sqlx::query_scalar("SELECT signup_secret FROM account WHERE id = $1")
+            .bind(id)
+            .fetch_one(&env.pg)
+            .await
+            .unwrap();
+    assert!(waiting.is_none(), "nothing to wait for");
+    let t = midgard_store::accounts::email_token(&env.pg, id, "verify", 1)
+        .await
+        .unwrap();
+    assert_eq!(
+        env.client()
+            .post("/auth/verify-email", json!({ "token": t }))
+            .await
+            .0,
+        StatusCode::NO_CONTENT
+    );
+    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM login WHERE userid = 'Solo_one'")
+        .fetch_one(&env.my)
+        .await
+        .unwrap();
+    assert_eq!(n, 0);
     env.drop().await;
 }

@@ -110,6 +110,17 @@ pub struct Signup {
     pub subject: Option<String>,
     /// … but only in the browser whose cookie hashes to this.
     pub bind_hash: Option<Vec<u8>>,
+    /// Master account: login name, password hash and the sealed game-account data (see `account.signup_secret`).
+    pub username: Option<String>,
+    pub password_hash: Option<String>,
+    pub secret: Option<Vec<u8>>,
+}
+
+/// What a sign-up by link makes: the master account's name, password hash and sealed game-account data.
+pub struct SignupMaster<'a> {
+    pub username: &'a str,
+    pub password_hash: &'a str,
+    pub secret: Option<&'a [u8]>,
 }
 
 /// Stores a sign-up; a new one replaces older unused ones for the address.
@@ -120,6 +131,7 @@ pub async fn create_signup(
     display_name: &str,
     locale: &str,
     identity: Option<(&str, &str, &[u8])>,
+    master: Option<SignupMaster<'_>>,
     link_hash: &[u8],
     code_hash: &[u8],
     minutes: i32,
@@ -131,7 +143,8 @@ pub async fn create_signup(
         .await?;
     sqlx::query(
         "INSERT INTO signup_link (id, email, display_name, locale, provider, subject, bind_hash, link_hash, code_hash, \
-         expires_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now() + make_interval(mins => $10))",
+         expires_at, username, password_hash, secret) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now() + make_interval(mins => $10), $11, $12, $13)",
     )
     .bind(Uuid::now_v7())
     .bind(email)
@@ -143,6 +156,9 @@ pub async fn create_signup(
     .bind(link_hash)
     .bind(code_hash)
     .bind(minutes)
+    .bind(master.as_ref().map(|m| m.username))
+    .bind(master.as_ref().map(|m| m.password_hash))
+    .bind(master.as_ref().and_then(|m| m.secret))
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
@@ -156,7 +172,7 @@ pub async fn use_signup_link(
 ) -> Result<Option<Signup>, StoreError> {
     Ok(sqlx::query_as(
         "UPDATE signup_link SET used_at = now() WHERE link_hash = $1 AND used_at IS NULL AND expires_at > now() \
-         RETURNING email::text AS email, display_name, locale, provider, subject, bind_hash",
+         RETURNING email::text AS email, display_name, locale, provider, subject, bind_hash, username::text AS username, password_hash, secret",
     )
     .bind(link_hash)
     .fetch_optional(pool)
@@ -179,7 +195,7 @@ pub async fn use_signup_code(
         signup: Signup,
     }
     let row: Option<Row> = sqlx::query_as(
-        "SELECT id, code_hash, email::text, display_name, locale, provider, subject, bind_hash FROM signup_link WHERE email = $1 AND used_at IS NULL \
+        "SELECT id, code_hash, email::text, display_name, locale, provider, subject, bind_hash, username::text AS username, password_hash, secret FROM signup_link WHERE email = $1 AND used_at IS NULL \
          AND expires_at > now() AND attempts < $2 ORDER BY created_at DESC LIMIT 1 FOR UPDATE",
     )
     .bind(email)

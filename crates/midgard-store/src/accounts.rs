@@ -17,6 +17,8 @@ pub struct Account {
     pub email_verified: bool,
     pub password_hash: Option<String>,
     pub display_name: String,
+    /// The master account's login name (also the name of its game accounts); `None` for older accounts.
+    pub username: Option<String>,
     pub locale: String,
     /// Realm id the pages show first; `None`: the first realm.
     pub preferred_realm: Option<String>,
@@ -29,7 +31,7 @@ pub struct Account {
 }
 
 const ACCOUNT_COLS: &str = "a.id, a.email::text AS email, a.email_verified_at IS NOT NULL AS email_verified, \
-    a.password_hash, a.display_name, a.locale, a.preferred_realm, a.is_admin, a.status, a.auth_epoch, \
+    a.password_hash, a.display_name, a.username::text AS username, a.locale, a.preferred_realm, a.is_admin, a.status, a.auth_epoch, \
     EXISTS (SELECT 1 FROM account_totp t WHERE t.account_id = a.id AND t.confirmed_at IS NOT NULL) AS has_totp, \
     EXISTS (SELECT 1 FROM account_role r WHERE r.account_id = a.id) AS is_staff";
 
@@ -39,6 +41,92 @@ pub async fn by_email(pool: &PgPool, email: &str) -> Result<Option<Account>, Sto
         .bind(email)
         .fetch_optional(pool)
         .await?)
+}
+
+/// Looks an account up by what a person types to sign in: the e-mail address (contains `@`) or the user name.
+pub async fn by_login(pool: &PgPool, identifier: &str) -> Result<Option<Account>, StoreError> {
+    let sql = if identifier.contains('@') {
+        format!("SELECT {ACCOUNT_COLS} FROM account a WHERE a.email = $1")
+    } else {
+        format!("SELECT {ACCOUNT_COLS} FROM account a WHERE a.username = $1::citext")
+    };
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(sql))
+        .bind(identifier)
+        .fetch_optional(pool)
+        .await?)
+}
+
+/// `true` if a master account has this user name (case-insensitive).
+pub async fn username_taken(pool: &PgPool, username: &str) -> Result<bool, StoreError> {
+    Ok(
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM account WHERE username = $1::citext)")
+            .bind(username)
+            .fetch_one(pool)
+            .await?,
+    )
+}
+
+/// Result of [`create_master`].
+#[derive(Debug, PartialEq, Eq)]
+pub enum CreateMaster {
+    Created(Uuid),
+    EmailTaken,
+    UsernameTaken,
+}
+
+/// A master account: login name and password, e-mail address unconfirmed (`verified = false`: a link is mailed) or
+/// confirmed already. `secret` is the sealed data for the game accounts that are made once the address is confirmed.
+pub async fn create_master(
+    pool: &PgPool,
+    email: &str,
+    username: &str,
+    password_hash: &str,
+    locale: &str,
+    secret: Option<&[u8]>,
+    verified: bool,
+) -> Result<CreateMaster, StoreError> {
+    let id = Uuid::now_v7();
+    let res = sqlx::query(
+        "INSERT INTO account (id, email, display_name, username, password_hash, locale, signup_secret, email_verified_at) \
+         VALUES ($1, $2, $3, $3, $4, $5, $6, CASE WHEN $7 THEN now() END) ON CONFLICT DO NOTHING",
+    )
+    .bind(id)
+    .bind(email)
+    .bind(username)
+    .bind(password_hash)
+    .bind(locale)
+    .bind(secret)
+    .bind(verified)
+    .execute(pool)
+    .await?;
+    if res.rows_affected() == 1 {
+        return Ok(CreateMaster::Created(id));
+    }
+    // A conflict on the address or on the name: tell which (the name is public anyway).
+    Ok(if username_taken(pool, username).await? {
+        CreateMaster::UsernameTaken
+    } else {
+        CreateMaster::EmailTaken
+    })
+}
+
+/// Takes the sealed game-account data of an account (once); `None` if there is none.
+pub async fn take_signup_secret(pool: &PgPool, id: Uuid) -> Result<Option<Vec<u8>>, StoreError> {
+    let mut tx = pool.begin().await?;
+    let secret: Option<Option<Vec<u8>>> =
+        sqlx::query_scalar("SELECT signup_secret FROM account WHERE id = $1 FOR UPDATE")
+            .bind(id)
+            .fetch_optional(&mut *tx)
+            .await?;
+    let secret = secret.flatten();
+    if secret.is_some() {
+        sqlx::query("UPDATE account SET signup_secret = NULL WHERE id = $1")
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+    }
+    tx.commit().await?;
+    Ok(secret)
 }
 
 pub async fn by_id(pool: &PgPool, id: Uuid) -> Result<Option<Account>, StoreError> {

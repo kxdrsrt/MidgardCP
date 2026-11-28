@@ -677,6 +677,16 @@ pub struct SecurityConfig {
     pub require_2fa_for_admins: bool,
     #[serde(default = "default_max_game_accounts")]
     pub max_game_accounts_per_realm: u32,
+    /// Refuse sign-ups (and address changes) with an address from a throw-away mail service (mail.tm, 10minutemail,
+    /// …; built-in list of about 10 000 domains).
+    #[serde(default = "default_true")]
+    pub block_disposable_email: bool,
+    /// Domains (and their subdomains) that are refused as well, e.g. `["spam.example"]`.
+    #[serde(default)]
+    pub email_domain_block: Vec<String>,
+    /// Domains that are accepted although the built-in list or `email_domain_block` has them.
+    #[serde(default)]
+    pub email_domain_allow: Vec<String>,
 }
 
 fn default_session_days() -> u32 {
@@ -702,6 +712,9 @@ impl Default for SecurityConfig {
             login_by_email_code: true,
             require_2fa_for_admins: true,
             max_game_accounts_per_realm: default_max_game_accounts(),
+            block_disposable_email: true,
+            email_domain_block: Vec::new(),
+            email_domain_allow: Vec::new(),
         }
     }
 }
@@ -926,6 +939,10 @@ pub struct RealmConfig {
     pub timezone: Option<String>,
     #[serde(default = "default_true")]
     pub enabled: bool,
+    /// A new master account gets a game account with the same name (and password) in this realm, as soon as its address
+    /// is confirmed. Turn off for a realm where players create accounts themselves.
+    #[serde(default = "default_true")]
+    pub signup_game_account: bool,
 }
 
 fn default_gm_group_min() -> i32 {

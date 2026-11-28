@@ -77,6 +77,15 @@ pub async fn create(
     Ok(res.last_insert_id() as u32)
 }
 
+/// `true` if a game account with this name exists (case rules are the database's).
+pub async fn userid_exists(read: &MySqlPool, userid: &str) -> Result<bool, GameAccountError> {
+    let row = sqlx::query("SELECT 1 FROM `login` WHERE `userid` = ? LIMIT 1")
+        .bind(userid)
+        .fetch_optional(read)
+        .await?;
+    Ok(row.is_some())
+}
+
 /// For linking an existing account: `Some((account_id, userid as stored))` if the credentials are right.
 /// Server accounts (`sex = 'S'`, inter-server login) can never be linked.
 pub async fn check_login(

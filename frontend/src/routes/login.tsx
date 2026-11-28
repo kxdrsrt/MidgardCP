@@ -153,7 +153,14 @@ function Login() {
             </form>
           ) : (
             <form onSubmit={submit} className="grid gap-4">
-              <Field id="email" label={t('auth.email')} type="email" value={email} onChange={setEmail} autoComplete="email" />
+              <Field
+                id="email"
+                label={byMail ? t('auth.email') : t('auth.emailOrUsername')}
+                type={byMail ? 'email' : 'text'}
+                value={email}
+                onChange={setEmail}
+                autoComplete={byMail ? 'email' : 'username'}
+              />
               {!byMail && (
                 <Field id="password" label={t('auth.password')} type="password" value={password} onChange={setPassword} autoComplete="current-password" />
               )}

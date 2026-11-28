@@ -4,6 +4,7 @@ import { LogIn, MailCheck, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Field, FormError, Notice, Page } from '@/components/form'
+import { MasterFields, useMasterFields } from '@/components/master-fields'
 import { ProviderIcon } from '@/components/provider-buttons'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -14,8 +15,9 @@ import { type Schemas, type SessionView, useSetSession } from '@/lib/session'
 export const Route = createFileRoute('/oauth/complete')({ component: Complete })
 
 /**
- * Sign-up through a provider that shares no e-mail address (Steam): the address is asked for here, and the account
- * (with the provider linked) is made once the link or code from the mail confirms it.
+ * Sign-up through a provider: the person chooses the master account's user name and password here (the game accounts
+ * get the same name). With a confirmed provider address the account is made at once; without one (Steam) the address
+ * is asked for and the account follows once the link or code from the mail confirms it.
  */
 function Complete() {
   const { t, i18n } = useTranslation()
@@ -27,12 +29,19 @@ function Complete() {
     retry: false,
   })
   const [email, setEmail] = useState('')
-  const [name, setName] = useState<string | null>(null)
+  const master = useMasterFields('')
+  const [suggested, setSuggested] = useState(false)
   const [sent, setSent] = useState(false)
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const provider = providerName(pending.data?.provider ?? '')
+  const needsEmail = !pending.data?.email
+  // The provider's name as a first suggestion for the user name (once).
+  if (pending.data?.suggested_username && !suggested) {
+    setSuggested(true)
+    master.setUsername(pending.data.suggested_username)
+  }
 
   async function run(action: () => Promise<void>) {
     setBusy(true)
@@ -49,8 +58,15 @@ function Complete() {
   function submit(e: React.FormEvent) {
     e.preventDefault()
     void run(async () => {
-      await post('/auth/oauth/complete', { email, display_name: name ?? pending.data?.name ?? '', locale: i18n.language })
-      setSent(true)
+      const body = { ...master.body(), ...(needsEmail ? { email } : {}), locale: i18n.language }
+      if (needsEmail) {
+        await post('/auth/oauth/complete', body)
+        setSent(true)
+      } else {
+        const s = await post<SessionView>('/auth/oauth/complete', body)
+        setSession(s)
+        await navigate({ to: '/me', replace: true })
+      }
     })
   }
 
@@ -93,10 +109,12 @@ function Complete() {
             <form onSubmit={submit} className="grid gap-4">
               <div className="flex items-start gap-3">
                 <ProviderIcon provider={pending.data?.provider ?? ''} className="mt-0.5 size-5 shrink-0" />
-                <p className="text-sm text-muted-foreground">{t('auth.completeLead', { provider })}</p>
+                <p className="text-sm text-muted-foreground">{t(needsEmail ? 'auth.completeLead' : 'auth.completeLeadKnown', { provider, email: pending.data?.email ?? '' })}</p>
               </div>
-              <Field id="email" label={t('auth.email')} type="email" value={email} onChange={setEmail} autoComplete="email" />
-              <Field id="name" label={t('auth.displayName')} value={name ?? pending.data?.name ?? ''} onChange={setName} autoComplete="nickname" />
+              {needsEmail && (
+                <Field id="email" label={t('auth.email')} type="email" value={email} onChange={setEmail} autoComplete="email" />
+              )}
+              <MasterFields state={master} />
               <FormError error={error} />
               <Button type="submit" disabled={busy}><UserPlus /> {t('auth.registerButton')}</Button>
             </form>

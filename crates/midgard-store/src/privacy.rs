@@ -171,7 +171,7 @@ pub async fn delete(pool: &PgPool, account_id: Uuid) -> Result<Deleted, StoreErr
         "DELETE FROM ticket WHERE account_id = $1",
         "UPDATE vote_event SET voter = NULL, voter_ip = NULL, source_ip = NULL WHERE account_id = $1",
         "UPDATE account SET email = 'deleted+' || id || '@invalid', display_name = 'Deleted account', \
-         password_hash = NULL, email_verified_at = NULL, locked_until = NULL, status = 'deleted', \
+         password_hash = NULL, email_verified_at = NULL, locked_until = NULL, status = 'deleted', username = NULL, signup_secret = NULL, \
          auth_epoch = auth_epoch + 1 WHERE id = $1",
     ] {
         sqlx::query(sqlx::AssertSqlSafe(sql))

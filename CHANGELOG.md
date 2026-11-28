@@ -8,6 +8,9 @@ changes; they are always listed under **Breaking**.
 
 ### Added
 
+- Master account: sign-up asks for a user name and a password (also after Discord/Google/Apple/Steam); the same name becomes the login name and the name of a game account in every realm (`signup_game_account` per realm), made once the e-mail address is confirmed (sealed password in `account.signup_secret`, optional separate game password, gender). Sign-in works with the e-mail address or the user name. A provider with a confirmed address finishes at once; Steam still confirms by mail.
+- Throw-away mail services are refused at sign-up (`security.block_disposable_email`, built-in list from disposable-email-domains (CC0), `email_domain_block`, `email_domain_allow`).
+- Login: "Sign in with magic link" sends the mail at once when an address is typed in.
 - Sign-in for other sites (forum): MidgardCP as an OAuth 2.0 provider (`[[sso.client]]`, `/sso/authorize`, `/sso/token`, `/sso/userinfo`; authorization code flow with PKCE, sealed one-time codes, `/login` continues through `/me`). See docs/09 §4a.
 - README banner and logo in a Ragnarok-style serif (Cinzel Decorative, OFL), under `docs/assets/`.
 

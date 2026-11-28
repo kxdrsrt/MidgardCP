@@ -142,10 +142,11 @@ test('setup, 2FA, registration and an in-game login with the new game account', 
   // 3. A player registers in another browser, confirms by mail and signs in.
   const player = await (await browser.newContext({ baseURL, locale: 'en-US' })).newPage()
   const playerMail = `player-${run}@e2e.test`
+  // The master account's name is also the name of its game account (made once the address is confirmed).
+  const userid = `e2e${run}`.slice(0, 23)
   await player.goto('/register')
-  await player.getByRole('button', { name: 'Use a password instead' }).click()
   await fill(player, 'email', playerMail)
-  await fill(player, 'name', 'Player')
+  await fill(player, 'username', userid)
   await fill(player, 'password', 'player password 1')
   await player.getByRole('button', { name: 'Create account' }).click()
   await expect(player.getByRole('status')).toContainText(playerMail)
@@ -163,13 +164,8 @@ test('setup, 2FA, registration and an in-game login with the new game account', 
   await player.getByRole('button', { name: 'Continue' }).click()
   await expect(player).toHaveURL(/\/me$/)
 
-  // 4. Game account in the HR realm (the first configured realm).
-  const userid = `e2e${run}`.slice(0, 23)
+  // 4. The game account in the HR realm (the first configured realm) exists already: same name, master password.
   await player.goto('/me/accounts')
-  await fill(player, 'c-userid', userid)
-  await fill(player, 'c-password', 'ingame77')
-  await player.getByRole('radio', { name: 'Female' }).check()
-  await player.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(player.getByRole('cell', { name: userid })).toBeVisible()
 
   // 5. The real login server: a wrong password is refused, the right one accepted.
@@ -177,7 +173,7 @@ test('setup, 2FA, registration and an in-game login with the new game account', 
   expect([0x006a, 0x083e]).toContain(wrong.packet)
   expect(wrong.code).toBe(1) // incorrect password
   // Accepted: the server list (0x0AC4/0x0069), or 0x0081 code 1 "server closed" when no char server runs.
-  const ok = await gameLogin(userid, 'ingame77')
+  const ok = await gameLogin(userid, 'player password 1')
   const accepted = ok.packet === 0x0ac4 || ok.packet === 0x0069 || (ok.packet === 0x0081 && ok.code === 1)
   expect(accepted, `answer 0x${ok.packet.toString(16)} code ${ok.code}`).toBe(true)
 })

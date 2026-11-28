@@ -16,6 +16,10 @@ secret_key_env = "MIDGARD_SECRET_KEY"        # openssl rand -base64 32; keep it:
 trusted_proxies = ["172.16.0.0/12", "10.0.0.0/8"]   # your reverse proxy; Easypanel/Traefik: 10.0.0.0/8
 require_2fa_for_admins = true
 open_registration = true
+# Throw-away mail services (mail.tm, 10minutemail, …; built-in list of about 10 000 domains) cannot sign up.
+# block_disposable_email = true
+# email_domain_block = ["spam.example"]       # more domains (and their subdomains) to refuse
+# email_domain_allow = ["mail.tm"]            # accept these although a list has them
 
 [mail]
 smtp_url = "smtp://cp@mail.example.org:587?tls=required"  # STARTTLS; smtps://…:465 for TLS; plain smtp:// is unencrypted

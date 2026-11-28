@@ -150,18 +150,22 @@ pub async fn create_account(
     provider: &str,
     subject: &str,
     provider_email: Option<&str>,
+    master: Option<(&str, &str)>,
 ) -> Result<Option<Uuid>, StoreError> {
     let id = Uuid::now_v7();
     let mut tx = pool.begin().await?;
+    // `master`: user name and password hash of a master account.
     let n = sqlx::query(
-        "INSERT INTO account (id, email, display_name, locale, email_verified_at) \
-         VALUES ($1, $2, $3, $4, CASE WHEN $5 THEN now() END) ON CONFLICT (email) DO NOTHING",
+        "INSERT INTO account (id, email, display_name, locale, email_verified_at, username, password_hash) \
+         VALUES ($1, $2, $3, $4, CASE WHEN $5 THEN now() END, $6, $7) ON CONFLICT DO NOTHING",
     )
     .bind(id)
     .bind(email)
     .bind(display_name)
     .bind(locale)
     .bind(email_verified)
+    .bind(master.map(|m| m.0))
+    .bind(master.map(|m| m.1))
     .execute(&mut *tx)
     .await?
     .rows_affected();

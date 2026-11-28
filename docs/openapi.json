@@ -6142,70 +6142,6 @@
         }
       }
     },
-    "/auth/email-signup": {
-      "post": {
-        "tags": [
-          "auth"
-        ],
-        "summary": "Sign-up without a password: mails a link and a code; the account is made when one of them is used (that confirms\nthe address). For an address with an account, a sign-in link goes out instead. Always 202 (no account probing).",
-        "operationId": "email_signup",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EmailSignup"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "description": "Accepted"
-          },
-          "403": {
-            "description": "`registration_closed`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Turned off",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "`email_invalid`, `display_name_invalid`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limit",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/auth/login": {
       "post": {
         "tags": [
@@ -6442,7 +6378,7 @@
         "tags": [
           "auth"
         ],
-        "summary": "Finishes a sign-up after a provider without a (confirmed) e-mail address, such as Steam: mails a link and code to\nthe address; the account is made when one of them is used, with the provider linked only if that happens in this\nbrowser (a cookie set here). Always 202: an address with an account gets a sign-in mail instead, and nothing\nis linked to it.",
+        "summary": "Finishes a sign-up that came from a provider: the person chooses the master account's user name and password.\nWith a confirmed provider address the account is made at once and the person is signed in (200, session). Without\none (Steam) a link and code go to the address given; the account is made when one is used, with the provider linked\nonly if that happens in this browser (a cookie set here) and answered 202.",
         "operationId": "oauth_complete",
         "requestBody": {
           "content": {
@@ -6455,6 +6391,16 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "description": "Account made, signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionView"
+                }
+              }
+            }
+          },
           "202": {
             "description": "Mail sent (finish with `/auth/magic` or `/auth/login-code`)"
           },
@@ -6478,8 +6424,18 @@
               }
             }
           },
+          "409": {
+            "description": "`username_taken`, `account_exists`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "422": {
-            "description": "`email_invalid`, `display_name_invalid`",
+            "description": "`email_invalid`, `email_disposable`, `username_invalid`, `username_reserved`, `game_password_required`, … or a password policy code",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6506,7 +6462,7 @@
         "tags": [
           "auth"
         ],
-        "summary": "The sign-up that waits for an e-mail address (after Steam), if any.",
+        "summary": "The sign-up that waits for a user name and password (every new person coming from a provider), if any.",
         "operationId": "oauth_pending",
         "responses": {
           "200": {
@@ -6921,7 +6877,7 @@
         "tags": [
           "auth"
         ],
-        "summary": "Same answer whether the address is new or taken (no account probing): 202 and a mail. A new account gets a\nconfirmation link, an existing one a note with a link to the password reset.",
+        "summary": "Same answer whether the address is new or taken (no account probing): 202 and a mail. A new account gets a\nconfirmation link (the game accounts follow once it is used), an existing one a note with a link to the password\nreset. A taken user name or an address of a throw-away mail service is refused.",
         "operationId": "register",
         "requestBody": {
           "content": {
@@ -6945,7 +6901,17 @@
             }
           },
           "403": {
-            "description": "Not allowed (see `code`)",
+            "description": "`registration_closed`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`username_taken`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6955,7 +6921,7 @@
             }
           },
           "422": {
-            "description": "Invalid input (see `code`)",
+            "description": "`email_invalid`, `email_disposable`, `username_invalid`, `username_reserved`, `sex_invalid`, `game_password_required`, `game_password_invalid` or a password policy code",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6965,7 +6931,7 @@
             }
           },
           "429": {
-            "description": "Rate limit, see `Retry-After`",
+            "description": "Rate limit",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11856,6 +11822,13 @@
               "null"
             ],
             "description": "Realm id the pages show first (`null`: the first realm); set with `PUT /me/preferences`."
+          },
+          "username": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Login name of the master account (also the name of its game accounts); `null` for accounts made before."
           }
         }
       },
@@ -12406,7 +12379,7 @@
         "properties": {
           "email_link": {
             "type": "boolean",
-            "description": "Sign-in and sign-up with a link (and code) by e-mail."
+            "description": "Sign-in with a link (and code) by e-mail (a sign-up always asks for a user name and a password)."
           },
           "passkeys": {
             "type": "boolean",
@@ -13078,21 +13051,40 @@
       "CompleteBody": {
         "type": "object",
         "required": [
-          "email",
-          "display_name"
+          "username",
+          "password"
         ],
         "properties": {
-          "display_name": {
-            "type": "string"
-          },
           "email": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Needed only if the provider gave no confirmed address."
+          },
+          "game_password": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "locale": {
             "type": [
               "string",
               "null"
             ]
+          },
+          "password": {
+            "type": "string"
+          },
+          "sex": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "username": {
+            "type": "string"
           }
         }
       },
@@ -13640,27 +13632,6 @@
           },
           "version": {
             "type": "string"
-          }
-        }
-      },
-      "EmailSignup": {
-        "type": "object",
-        "required": [
-          "email",
-          "display_name"
-        ],
-        "properties": {
-          "display_name": {
-            "type": "string"
-          },
-          "email": {
-            "type": "string"
-          },
-          "locale": {
-            "type": [
-              "string",
-              "null"
-            ]
           }
         }
       },
@@ -15120,7 +15091,8 @@
         ],
         "properties": {
           "email": {
-            "type": "string"
+            "type": "string",
+            "description": "The e-mail address or the user name."
           },
           "password": {
             "type": "string"
@@ -16846,15 +16818,22 @@
           "provider"
         ],
         "properties": {
-          "name": {
+          "email": {
             "type": [
               "string",
               "null"
             ],
-            "description": "Suggested display name from the provider."
+            "description": "The provider's confirmed address: the sign-up asks for none and needs no mail. Missing (Steam, unconfirmed): the\nsign-up asks for an address and mails a link."
           },
           "provider": {
             "type": "string"
+          },
+          "suggested_username": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Suggested user name from the provider's name (letters, digits and `_`, at least 4); may be missing."
           }
         }
       },
@@ -17672,15 +17651,19 @@
         "type": "object",
         "required": [
           "email",
-          "display_name",
+          "username",
           "password"
         ],
         "properties": {
-          "display_name": {
-            "type": "string"
-          },
           "email": {
             "type": "string"
+          },
+          "game_password": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Only if the master password does not fit the game's limits (6–23 printable ASCII) or should differ."
           },
           "locale": {
             "type": [
@@ -17690,6 +17673,17 @@
           },
           "password": {
             "type": "string"
+          },
+          "sex": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Character gender of the game accounts, `M` (default) or `F`."
+          },
+          "username": {
+            "type": "string",
+            "description": "Login name of the master account; the game accounts get the same name (4–23 letters, digits, `_`)."
           }
         }
       },

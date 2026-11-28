@@ -1217,26 +1217,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/email-signup": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Sign-up without a password: mails a link and a code; the account is made when one of them is used (that confirms
-         *     the address). For an address with an account, a sign-in link goes out instead. Always 202 (no account probing).
-         */
-        post: operations["email_signup"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/auth/login": {
         parameters: {
             query?: never;
@@ -1332,10 +1312,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Finishes a sign-up after a provider without a (confirmed) e-mail address, such as Steam: mails a link and code to
-         *     the address; the account is made when one of them is used, with the provider linked only if that happens in this
-         *     browser (a cookie set here). Always 202: an address with an account gets a sign-in mail instead, and nothing
-         *     is linked to it.
+         * Finishes a sign-up that came from a provider: the person chooses the master account's user name and password.
+         *     With a confirmed provider address the account is made at once and the person is signed in (200, session). Without
+         *     one (Steam) a link and code go to the address given; the account is made when one is used, with the provider linked
+         *     only if that happens in this browser (a cookie set here) and answered 202.
          */
         post: operations["oauth_complete"];
         delete?: never;
@@ -1351,7 +1331,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The sign-up that waits for an e-mail address (after Steam), if any. */
+        /** The sign-up that waits for a user name and password (every new person coming from a provider), if any. */
         get: operations["oauth_pending"];
         put?: never;
         post?: never;
@@ -1525,7 +1505,8 @@ export interface paths {
         put?: never;
         /**
          * Same answer whether the address is new or taken (no account probing): 202 and a mail. A new account gets a
-         *     confirmation link, an existing one a note with a link to the password reset.
+         *     confirmation link (the game accounts follow once it is used), an existing one a note with a link to the password
+         *     reset. A taken user name or an address of a throw-away mail service is refused.
          */
         post: operations["register"];
         delete?: never;
@@ -2880,6 +2861,8 @@ export interface components {
             locale: string;
             /** @description Realm id the pages show first (`null`: the first realm); set with `PUT /me/preferences`. */
             preferred_realm?: string | null;
+            /** @description Login name of the master account (also the name of its game accounts); `null` for accounts made before. */
+            username?: string | null;
         };
         AdminDonationsView: {
             providers: components["schemas"]["ProviderStatus"][];
@@ -3027,7 +3010,7 @@ export interface components {
             target?: string | null;
         };
         AuthOptions: {
-            /** @description Sign-in and sign-up with a link (and code) by e-mail. */
+            /** @description Sign-in with a link (and code) by e-mail (a sign-up always asks for a user name and a password). */
             email_link: boolean;
             /** @description Sign-in with a passkey (needs an https address with a domain). */
             passkeys: boolean;
@@ -3245,9 +3228,13 @@ export interface components {
             email: string;
         };
         CompleteBody: {
-            display_name: string;
-            email: string;
+            /** @description Needed only if the provider gave no confirmed address. */
+            email?: string | null;
+            game_password?: string | null;
             locale?: string | null;
+            password: string;
+            sex?: string | null;
+            username: string;
         };
         CreateBody: {
             password: string;
@@ -3442,11 +3429,6 @@ export interface components {
             updated_at: string;
             url: string;
             version: string;
-        };
-        EmailSignup: {
-            display_name: string;
-            email: string;
-            locale?: string | null;
         };
         Ended: {
             /** Format: int64 */
@@ -3940,6 +3922,7 @@ export interface components {
             next?: string | null;
         };
         LoginBody: {
+            /** @description The e-mail address or the user name. */
             email: string;
             password: string;
         };
@@ -4503,9 +4486,14 @@ export interface components {
             state: string;
         };
         PendingView: {
-            /** @description Suggested display name from the provider. */
-            name?: string | null;
+            /**
+             * @description The provider's confirmed address: the sign-up asks for none and needs no mail. Missing (Steam, unconfirmed): the
+             *     sign-up asks for an address and mails a link.
+             */
+            email?: string | null;
             provider: string;
+            /** @description Suggested user name from the provider's name (letters, digits and `_`, at least 4); may be missing. */
+            suggested_username?: string | null;
         };
         PermissionList: {
             /** @description Every permission a role can hold. */
@@ -4786,10 +4774,15 @@ export interface components {
             balance: number;
         };
         RegisterBody: {
-            display_name: string;
             email: string;
+            /** @description Only if the master password does not fit the game's limits (6–23 printable ASCII) or should differ. */
+            game_password?: string | null;
             locale?: string | null;
             password: string;
+            /** @description Character gender of the game accounts, `M` (default) or `F`. */
+            sex?: string | null;
+            /** @description Login name of the master account; the game accounts get the same name (4–23 letters, digits, `_`). */
+            username: string;
         };
         ReplyBody: {
             /** @description Up to 4 of your uploads (`POST /me/attachments`). */
@@ -10328,64 +10321,6 @@ export interface operations {
             };
         };
     };
-    email_signup: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EmailSignup"];
-            };
-        };
-        responses: {
-            /** @description Accepted */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description `registration_closed` */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Turned off */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `email_invalid`, `display_name_invalid` */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Rate limit */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     login: {
         parameters: {
             query?: never;
@@ -10601,6 +10536,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Account made, signed in */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
             /** @description Mail sent (finish with `/auth/magic` or `/auth/login-code`) */
             202: {
                 headers: {
@@ -10626,7 +10570,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `email_invalid`, `display_name_invalid` */
+            /** @description `username_taken`, `account_exists` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `email_invalid`, `email_disposable`, `username_invalid`, `username_reserved`, `game_password_required`, … or a password policy code */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -11049,7 +11002,7 @@ export interface operations {
                     "application/json": components["schemas"]["CheckMail"];
                 };
             };
-            /** @description Not allowed (see `code`) */
+            /** @description `registration_closed` */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -11058,7 +11011,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Invalid input (see `code`) */
+            /** @description `username_taken` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `email_invalid`, `email_disposable`, `username_invalid`, `username_reserved`, `sex_invalid`, `game_password_required`, `game_password_invalid` or a password policy code */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -11067,7 +11029,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Rate limit, see `Retry-After` */
+            /** @description Rate limit */
             429: {
                 headers: {
                     [name: string]: unknown;

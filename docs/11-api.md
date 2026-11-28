@@ -31,9 +31,9 @@
 | `/public/changelog` | GET | – | für Startseite und Patcher (Markdown-Untermenge) |
 | `/realms/{r}/items?q=&type=`, `/realms/{r}/items/{id}`, `/realms/{r}/monsters?q=&mvp=&race=&element=&size=`, `/realms/{r}/monsters/{id}`, `/realms/{r}/maps?q=&monsters=`, `/realms/{r}/maps/{map}` | GET | – (`public.database`) | **umgesetzt (M4):** Item-/Monster-/Karten-Datenbank aus YAML und NPC-Scripts im Speicher, Raten in 1/10000 nach Server-Raten (ohne Spieler-Boni), Item mit Client-Text, `dropped_by`, Box-Inhalt und `found_in`; Monster mit Spawns; Karte mit Spawns |
 | `/realms/{r}/market?side=sell\|buy&q=` | GET | – (`public.market`) | **umgesetzt (M4):** Händlersuche (Angebote billigste zuerst, Gesuche bester Preis zuerst; Cache 60 s) |
-| `/auth/register`, `/auth/login`, `/auth/logout`, `/auth/totp/*`, `/auth/discord/*`, `/auth/reset/*` | POST | – / Session | Konto |
+| `/auth/register` (E-Mail, `username`, Passwort, optional `sex`, `game_password`), `/auth/login` (`email` = Adresse oder Benutzername), `/auth/logout`, `/auth/totp/*`, `/auth/discord/*`, `/auth/reset/*` | POST | – / Session | Konto |
 | `/auth/options` | GET | – | **umgesetzt:** angebotene Anbieter, `email_link`, `registration` |
-| `/auth/login-code/request`, `/auth/login-code`, `/auth/email-signup`, `/auth/magic` | POST | – | **umgesetzt:** Anmeldelink + Code anfordern (immer 202), mit Code anmelden (auch Registrierung abschließen), Registrierung per Mail (immer 202), Link einlösen (`invalid_link`) |
+| `/auth/login-code/request`, `/auth/login-code`, `/auth/magic` | POST | – | **umgesetzt:** Anmeldelink + Code anfordern (immer 202), mit Code anmelden (auch Registrierung nach Steam abschließen), Link einlösen (`invalid_link`) |
 | `/auth/reauth`, `/auth/reauth/mail` | POST | Session | **umgesetzt:** frische Bestätigung mit `password`, `code` (TOTP) oder `mail_code`; Code per Mail anfordern (409 `email_unverified`) |
 | `/oauth/{discord\|google\|apple\|steam}/start?purpose=login\|link\|reauth&back=`, `/oauth/{p}/callback` | GET (Apple: POST) | – / Session | **umgesetzt:** Browser-Weiterleitungen (nicht unter `/api/v1`); Fehler als `?oauth_error=&provider=` |
 | `/auth/oauth/pending`, `/auth/oauth/complete` | GET/POST | – (Cookie) | **umgesetzt:** Registrierung nach Steam: Adresse abfragen, Mail mit Link + Code (immer 202) |
