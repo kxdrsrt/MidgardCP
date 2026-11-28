@@ -32,10 +32,10 @@
   },
   "home": {
     "title": "Welcome to {{name}}",
-    "lead": "One web account for every realm: create game accounts, follow rankings and collect your web rewards.",
+    "lead": "One master account for every realm: create game accounts, follow rankings and collect your web rewards.",
     "realms": "Realms",
     "noRealms": "No realms are configured yet.",
-    "cta": "Create a web account",
+    "cta": "Create a master account",
     "download": "Download the client",
     "community": "Community",
     "mine": "My area"
@@ -48,7 +48,7 @@
     "currentPassword": "Current password",
     "signInTitle": "Sign in",
     "signInButton": "Sign in",
-    "registerTitle": "Create a web account",
+    "registerTitle": "Create a master account",
     "registerSent": "Almost done: we sent a mail to {{email}}. Confirm your address with it, then sign in.",
     "registerButton": "Create account",
     "noAccount": "No account yet?",

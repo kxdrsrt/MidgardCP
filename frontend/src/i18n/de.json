@@ -32,10 +32,10 @@
   },
   "home": {
     "title": "Willkommen bei {{name}}",
-    "lead": "Ein Web-Konto für alle Realms: Spielkonten anlegen, Rankings verfolgen und Web-Belohnungen abholen.",
+    "lead": "Ein Master-Konto für alle Realms: Spielkonten anlegen, Rankings verfolgen und Web-Belohnungen abholen.",
     "realms": "Realms",
     "noRealms": "Es sind noch keine Realms eingerichtet.",
-    "cta": "Web-Konto anlegen",
+    "cta": "Master-Konto anlegen",
     "download": "Client herunterladen",
     "community": "Community",
     "mine": "Mein Bereich"
@@ -48,7 +48,7 @@
     "currentPassword": "Aktuelles Passwort",
     "signInTitle": "Anmelden",
     "signInButton": "Anmelden",
-    "registerTitle": "Web-Konto anlegen",
+    "registerTitle": "Master-Konto anlegen",
     "registerSent": "Fast geschafft: Wir haben eine Mail an {{email}} geschickt. Bestätige darüber deine Adresse und melde dich dann an.",
     "registerButton": "Konto anlegen",
     "noAccount": "Noch kein Konto?",

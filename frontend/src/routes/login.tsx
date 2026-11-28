@@ -77,6 +77,25 @@ function Login() {
     }
   }
 
+  // "Sign in with magic link": with a valid address already typed in, the mail goes out right away.
+  async function startMagicLink() {
+    if (byMail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      switchMode(!byMail)
+      return
+    }
+    setBusy(true)
+    setError(null)
+    try {
+      await post('/auth/login-code/request', { email: email.trim() })
+      setByMail(true)
+      setSent(true)
+    } catch (err) {
+      setError(err)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   function switchMode(mail: boolean) {
     setByMail(mail)
     setSent(false)
@@ -144,7 +163,7 @@ function Login() {
                 {byMail ? t('auth.sendLink') : t('auth.signInButton')}
               </Button>
               {(options?.email_link ?? true) && (
-                <Button type="button" variant="outline" onClick={() => switchMode(!byMail)}>
+                <Button type="button" variant="outline" disabled={busy} onClick={() => (byMail ? switchMode(false) : void startMagicLink())}>
                   {byMail ? <KeyRound /> : <WandSparkles />}
                   {byMail ? t('auth.usePassword') : t('auth.useMailLink')}
                 </Button>
