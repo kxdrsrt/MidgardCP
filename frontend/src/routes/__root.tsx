@@ -1,7 +1,8 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { Link, Outlet, createRootRouteWithContext, useNavigate, useRouterState } from '@tanstack/react-router'
 import { useEffect, useRef, useSyncExternalStore } from 'react'
-import { CalendarCheck, CircleUser, Download, Gamepad2, Inbox, Languages, LifeBuoy, LogIn, LogOut, Moon, Shield, ShieldCheck, Sun, User, UserPlus, Users, Vote } from 'lucide-react'
+import { CalendarCheck, CircleUser, Database, Download, Gamepad2, Heart, Inbox, Languages, LayoutDashboard, LifeBuoy, LogIn, LogOut, Medal, Moon, Shield, ShieldCheck, ShoppingBag, Store, Sun, Trophy, User, UserPlus, Users, Vote } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import {
@@ -82,9 +83,14 @@ function Footer() {
 
 /** Nav item: the current page is marked by weight and an accent bar, not by colour alone. */
 const navLink =
-  'relative inline-flex h-11 items-center rounded-md px-2.5 text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 outline-none ' +
+  'relative inline-flex h-11 items-center gap-1.5 rounded-md px-2.5 text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 outline-none ' +
   'after:absolute after:inset-x-2.5 after:bottom-1 after:h-0.5 after:rounded-full after:bg-accent-ink after:opacity-0 after:transition-opacity ' +
   '[&.active]:font-medium [&.active]:text-foreground [&.active]:after:opacity-100'
+
+/** Decorative icon before a nav label (the text names the page). */
+function NavIcon({ icon: Icon }: { icon: LucideIcon }) {
+  return <Icon className="size-4 shrink-0" aria-hidden="true" />
+}
 
 function Header() {
   const { t, i18n } = useTranslation()
@@ -134,25 +140,37 @@ function Header() {
         {/* Own row below lg, inline from lg up; scrolls sideways with a fade where more items are. */}
         <div ref={links} className="edge-fade order-last -mx-1 flex basis-full items-center gap-1 overflow-x-auto px-1 text-sm whitespace-nowrap lg:order-none lg:mx-0 lg:basis-auto lg:px-0">
           <Link to="/" activeOptions={{ exact: true }} className={navLink}>
+            <NavIcon icon={LayoutDashboard} />
             {t('nav.dashboard')}
           </Link>
-          {(['/rankings', '/online', '/market', '/database'] as const).map((to) => (
+          {(
+            [
+              ['/rankings', Trophy],
+              ['/online', Users],
+              ['/market', Store],
+              ['/database', Database],
+            ] as const
+          ).map(([to, icon]) => (
             <Link key={to} to={to} className={navLink}>
+              <NavIcon icon={icon} />
               {t(`nav.${to.slice(1)}`)}
             </Link>
           ))}
           {features?.seasons && (
             <Link to="/seasons" className={navLink}>
+              <NavIcon icon={Medal} />
               {t('nav.seasons')}
             </Link>
           )}
           {features?.shop && (
             <Link to="/shop" className={navLink}>
+              <NavIcon icon={ShoppingBag} />
               {t('nav.shop')}
             </Link>
           )}
           {features?.donations && (
             <Link to="/donate" className={navLink}>
+              <NavIcon icon={Heart} />
               {t('nav.donate')}
             </Link>
           )}
