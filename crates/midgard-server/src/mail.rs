@@ -175,8 +175,9 @@ impl Mail {
         let name = esc(&brand.name);
         let header = match brand.logo_url.as_deref() {
             Some(url) => format!(
-                r#"<img src="{}" width="220" alt="{name}" style="display:block;margin:0 auto;border:0;width:220px;max-width:100%;height:auto">"#,
-                esc(url)
+                r#"<img src="{}" width="{w}" alt="{name}" style="display:block;margin:0 auto;border:0;width:{w}px;max-width:100%;height:auto">"#,
+                esc(url),
+                w = brand.logo_width
             ),
             None => format!(
                 r#"<span style="font:700 24px {FONT};color:#FFF3E6;letter-spacing:.04em">{name}</span>"#
