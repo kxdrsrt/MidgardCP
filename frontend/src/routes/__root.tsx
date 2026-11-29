@@ -60,6 +60,7 @@ function Footer() {
           </ul>
         )}
         <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-center sm:justify-between sm:text-left">
+          <RealmChips className="text-foreground" />
           {pages.length > 0 && (
             <nav aria-label="Footer" className="flex flex-wrap justify-center gap-x-4 gap-y-1">
               {pages.map((p) => (
@@ -139,7 +140,6 @@ function Header() {
   return (
     <header ref={header} className="material-bar sticky top-0 z-10 [padding-top:env(safe-area-inset-top)]">
       <nav className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-2 px-4 pt-2 sm:px-6 md:h-14 md:flex-nowrap md:py-0" aria-label="Main">
-        <RealmChips className="mr-3" />
         <Link to="/" className="mr-3 flex shrink-0 items-center gap-2 font-semibold tracking-tight">
           <img src={logo ?? '/favicon.svg'} alt="" className="size-7 object-contain" />
           <span>{siteName}</span>
@@ -184,6 +184,13 @@ function Header() {
           )}
         </div>
         <div className="ml-auto flex shrink-0 items-center justify-end gap-1 max-md:flex-wrap">
+          {hasDownloads && !onHome && (
+            <Button asChild size="sm" className="mr-1 shadow-sm">
+              <Link to="/downloads" aria-label={t('nav.downloads')}>
+                <Download /> <span className="max-[1499px]:sr-only">{t('nav.downloads')}</span>
+              </Link>
+            </Button>
+          )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" aria-label={t('nav.language')}>
@@ -290,13 +297,6 @@ function Header() {
             <Button asChild size="sm">
               <Link to="/login" aria-label={`${t('nav.signIn')} / ${t('nav.register')}`}>
                 <LogIn /> <span className="max-md:sr-only">{t('nav.signIn')} / {t('nav.register')}</span>
-              </Link>
-            </Button>
-          )}
-          {hasDownloads && !onHome && (
-            <Button asChild size="sm" className="ml-1 shadow-sm">
-              <Link to="/downloads" aria-label={t('nav.downloads')}>
-                <Download /> <span className="max-[1499px]:sr-only">{t('nav.downloads')}</span>
               </Link>
             </Button>
           )}

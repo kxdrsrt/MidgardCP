@@ -709,7 +709,7 @@
     "platformLinux": "Linux",
     "installer": "Installer (empfohlen)",
     "small": "Kleiner Client",
-    "full": "Voller Client",
+    "full": "Offline-Paket",
     "soon": "Demnächst",
     "copied": "Kopiert",
     "new": "Neuer Download",
