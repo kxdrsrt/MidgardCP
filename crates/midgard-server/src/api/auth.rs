@@ -292,7 +292,7 @@ pub struct RegisterBody {
     /// Name of the game accounts: needed only if the user name does not fit the game's limits, or should differ.
     #[serde(default)]
     game_username: Option<String>,
-    /// Only if the master password does not fit the game's limits (6–23 printable ASCII, no spaces) or should differ.
+    /// Only if the master password does not fit the game's limits (4–23 printable ASCII, no spaces) or should differ.
     #[serde(default)]
     game_password: Option<String>,
     /// Profile picture, base64 or `data:` URL (PNG, JPEG, WebP or GIF); optional.

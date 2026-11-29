@@ -4,9 +4,9 @@ import { AvatarPicker } from '@/components/avatar-picker'
 import { Field } from '@/components/form'
 import { blobToDataUrl } from '@/lib/avatar-image'
 
-/** The game client takes `A-Z a-z 0-9 _` (4–23) as name and printable ASCII without spaces (6–23) as password. */
+/** The game client takes `A-Z a-z 0-9 _` (4–23) as name and printable ASCII without spaces (4–23) as password. */
 const GAME_NAME = /^[A-Za-z0-9_]{4,23}$/
-const GAME_PASSWORD = /^[\x21-\x7e]{6,23}$/
+const GAME_PASSWORD = /^[\x21-\x7e]{4,23}$/
 
 /** What the sign-up pages ask for besides the e-mail address: the master account's name and password. */
 export function useMasterFields(initialName = '') {

@@ -2,7 +2,7 @@
 
 use argon2::{Algorithm, Argon2, Params, PasswordHasher, PasswordVerifier, Version};
 
-pub const MIN_LEN: usize = 10;
+pub const MIN_LEN: usize = 4;
 pub const MAX_LEN: usize = 256;
 
 fn hasher() -> Argon2<'static> {
@@ -52,7 +52,7 @@ mod tests {
         assert!(verify("correct horse battery", &h));
         assert!(!verify("wrong", &h));
         assert!(!verify("x", "not a phc string"));
-        assert_eq!(check_policy("short"), Err("password_too_short"));
-        assert!(check_policy("long enough pass").is_ok());
+        assert_eq!(check_policy("abc"), Err("password_too_short"));
+        assert!(check_policy("1234").is_ok());
     }
 }
