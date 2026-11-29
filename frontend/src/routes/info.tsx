@@ -10,6 +10,7 @@ import { useLocalizedPage } from '@/lib/content'
 import { useStatus } from '@/lib/public'
 import { selectRealm, shortRealmName, useRealm } from '@/lib/realm'
 import { useRate, useSite, useSiteName } from '@/lib/site'
+import { cn } from '@/lib/utils'
 
 export const Route = createFileRoute('/info')({ component: ServerInfo })
 
@@ -41,18 +42,18 @@ function sections(html: string): Section[] {
 }
 
 /** The text of an owner-written page (Staff → Pages: `info-<realm id>` for one realm, `info-common` for both). */
-function Text({ slug }: { slug: string }) {
+function Text({ slug, columns }: { slug: string; columns?: boolean }) {
   const { t } = useTranslation()
   const q = useLocalizedPage(slug)
   const parts = useMemo(() => (q.data ? sections(q.data.html) : []), [q.data])
   if (q.isPending) return <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
   if (!q.data) return <p className="text-sm text-muted-foreground">{t('info.empty')}</p>
   return (
-    <div className="grid gap-5">
+    <div className={cn('grid gap-5', columns && 'lg:grid-cols-2 lg:items-start lg:gap-x-8')}>
       {parts.map((s, i) => {
         const Icon = s.title ? iconFor(s.title) : null
         return (
-          <section key={i} className="info-section grid gap-2.5">
+          <section key={i} className={cn('info-section grid gap-2.5', !s.title && columns && 'lg:col-span-2')}>
             {s.title && Icon && (
               <h3 className="flex items-center gap-2 text-base font-semibold">
                 <span className="inline-flex size-7 items-center justify-center rounded-md bg-accent text-accent-ink">
@@ -155,36 +156,32 @@ function ServerInfo() {
   const siteName = useSiteName()
   const named = realms.map((r) => ({ id: r.id, name: shortRealmName(r.name, siteName) }))
   const [left, right] = named
-  // The first realm on the left, the second on the right, what both have in the middle (first on small screens)
+  // What both servers have first and wide, then the first realm on the left and the second on the right
   return (
     <Page title={t('info.title')} wide>
       <p className="max-w-2xl text-muted-foreground">{t('info.lead')}</p>
       <RatesTable realms={named} />
-      <div className="grid items-start gap-4 lg:grid-cols-[1fr_1.35fr_1fr]">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-lg">
+            <Layers className="size-5 text-accent-ink" aria-hidden />
+            {t('info.both')}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Text slug="info-common" columns />
+        </CardContent>
+      </Card>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         {left && (
-          <div className="lg:order-1">
-            <Column>
-              <RealmCard id={left.id} name={left.name} />
-            </Column>
-          </div>
+          <Column>
+            <RealmCard id={left.id} name={left.name} />
+          </Column>
         )}
-        <Card className="h-fit lg:order-2 max-lg:order-first">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <Layers className="size-5 text-accent-ink" aria-hidden />
-              {t('info.both')}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Text slug="info-common" />
-          </CardContent>
-        </Card>
         {right && (
-          <div className="lg:order-3">
-            <Column>
-              <RealmCard id={right.id} name={right.name} />
-            </Column>
-          </div>
+          <Column>
+            <RealmCard id={right.id} name={right.name} />
+          </Column>
         )}
       </div>
     </Page>
