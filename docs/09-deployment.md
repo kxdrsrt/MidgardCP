@@ -220,6 +220,8 @@ nicht zu rAthena passt: 4–23 druckbare ASCII-Zeichen ohne Leerzeichen). Bis da
 ein Realm ohne Schreibzugriff oder mit schon vergebenem Namen wird übersprungen (Spielkonto per Hand anlegen). Ein freier Name wird gegen MidgardCP **und**
 alle betroffenen Realms geprüft. Anmeldung geht mit Adresse oder Benutzername. Ältere Konten haben keinen Benutzernamen.
 
+**Drei Spielkonten, ID-Blöcke:** Pro Master-Konto und Realm sind bis zu `max_game_accounts_per_realm` (Standard 3) Spielkonten möglich: eins bei der Registrierung, zwei weitere unter „Spielkonten“. Jedes Master-Konto hat eine fortlaufende Nummer (`account.master_no`) und besitzt einen Block aus drei aufeinanderfolgenden Spielkonto-IDs: `game_account_id_base + 3 × (Nummer − 1) + Slot` (Standard-Basis 2000000, in jedem Realm gleich). Die Reservierung liegt nur im CP, keine Platzhalter-Zeilen in der Spiel-DB. Hat von Hand angelegtes Konto die ID schon belegt, bekommt das Spielkonto eine normale ID (Warnung im Log). Staff finden Konten über die Spielkonto-ID oder `#<Nummer>`; das Konto-Detail zeigt Nummer und IDs. Eigener Spielkonto-Name/-Passwort ist Pflicht, wenn Benutzername oder Passwort nicht zum Spiel passen (das Formular zeigt dann eine Hinweisbox und markiert das Feld mit `*`).
+
 `[security]`: `block_disposable_email` (Standard an; eingebaute Liste mit rund 10 000 Wegwerf-Domains aus disposable-email-domains, CC0),
 `email_domain_block = ["spam.example"]` (auch Subdomains), `email_domain_allow = ["mail.tm"]` (Ausnahmen). Gilt bei jeder Registrierung und bei Adressen von Providern.
 
