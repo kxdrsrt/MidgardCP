@@ -212,7 +212,17 @@ pub async fn prepare(
         let Some(pools) = st.api.realms.get(&cfg.id) else {
             continue;
         };
-        if !game::userid_exists(&pools.read, userid).await? {
+        let exists = match game::userid_exists(&pools.read, userid).await {
+            Ok(found) => found,
+            Err(e) => {
+                // A realm whose database is down (a game server deploy) must not block everybody's sign-up: its game
+                // account is made when the address is confirmed, and `retry_waiting` repeats that until the realm is back.
+                tracing::warn!(realm = %cfg.id, error = %e, "name not checked at sign-up: realm not reachable");
+                to_make = true;
+                continue;
+            }
+        };
+        if !exists {
             to_make = true;
             continue;
         }

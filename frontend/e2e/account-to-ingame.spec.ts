@@ -56,7 +56,7 @@ async function mailLink(to: string, path: string): Promise<string> {
   throw new Error(`no mail for ${to}`)
 }
 
-/** The link (`…/magic#token`) and the 6 digits from the newest sign-in mail to `to` (subject "Sign in: 123 456"). */
+/** The link (`…/magic#token`) and the 6 digits (in the text: "Or enter this code: 123 456") of the newest sign-in mail to `to`. */
 async function signInMail(to: string, after: number): Promise<{ link: string; code: string }> {
   for (let i = 0; i < 50; i++) {
     const res = await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${to}" subject:"Sign in"`)}`)
@@ -65,7 +65,7 @@ async function signInMail(to: string, after: number): Promise<{ link: string; co
     if (m) {
       const msg = (await (await fetch(`${MAILPIT}/api/v1/message/${m.ID}`)).json()) as { Text: string }
       const link = msg.Text.match(/https?:\/\/\S+\/magic#[\w-]+/)?.[0]
-      const code = m.Subject.split(':').pop()?.replace(/\D/g, '') ?? ''
+      const code = msg.Text.match(/code:\s*(\d{3} ?\d{3})/)?.[1].replace(/\D/g, '') ?? ''
       if (link && code.length === 6) return { link, code }
     }
     await new Promise((r) => setTimeout(r, 200))
@@ -147,11 +147,14 @@ test('setup, 2FA, registration and an in-game login with the new game account', 
   await player.goto('/register')
   await fill(player, 'email', playerMail)
   await fill(player, 'username', userid)
-  await fill(player, 'password', 'player password 1')
+  await fill(player, 'password', 'player-password-1')
   await player.getByRole('button', { name: 'Create account' }).click()
   await expect(player.getByRole('status')).toContainText(playerMail)
+  // The link proves the mailbox: confirming also signs the person in.
   await player.goto(await mailLink(playerMail, '/verify'))
-  await expect(player.getByText('your address is confirmed')).toBeVisible()
+  await expect(player).toHaveURL(/\/me$/)
+  await player.getByRole('button', { name: userid }).click()
+  await player.getByRole('menuitem', { name: 'Sign out' }).click()
   // Sign in with the link from an e-mail instead of the password (the code in the same mail is the fallback).
   await player.goto('/login')
   await player.getByRole('button', { name: 'Sign in with magic link' }).click()
@@ -161,7 +164,7 @@ test('setup, 2FA, registration and an in-game login with the new game account', 
   await expect(player.getByText('Check your inbox')).toBeVisible()
   const { link } = await signInMail(playerMail, asked)
   await player.goto(link)
-  await player.getByRole('button', { name: 'Continue' }).click()
+  // The page signs in by itself (the button only appears when that failed).
   await expect(player).toHaveURL(/\/me$/)
 
   // 4. The game account in the HR realm (the first configured realm) exists already: same name, master password.
@@ -173,7 +176,7 @@ test('setup, 2FA, registration and an in-game login with the new game account', 
   expect([0x006a, 0x083e]).toContain(wrong.packet)
   expect(wrong.code).toBe(1) // incorrect password
   // Accepted: the server list (0x0AC4/0x0069), or 0x0081 code 1 "server closed" when no char server runs.
-  const ok = await gameLogin(userid, 'player password 1')
+  const ok = await gameLogin(userid, 'player-password-1')
   const accepted = ok.packet === 0x0ac4 || ok.packet === 0x0069 || (ok.packet === 0x0081 && ok.code === 1)
   expect(accepted, `answer 0x${ok.packet.toString(16)} code ${ok.code}`).toBe(true)
 })

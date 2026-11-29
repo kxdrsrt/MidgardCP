@@ -12169,3 +12169,69 @@ async fn a_realm_can_skip_the_game_account_at_sign_up() {
     assert_eq!(n, 0);
     env.drop().await;
 }
+
+#[tokio::test]
+async fn a_realm_that_is_down_neither_blocks_sign_up_nor_loses_its_game_account() {
+    let Some(env) = Env::with_realm(
+        r#"
+        [[realm]]
+        id = "gone"
+        name = "Gone"
+        password_scheme = "md5"
+        db = { url = "mysql://x:y@127.0.0.1:9/none", write_url = "mysql://x:y@127.0.0.1:9/none" }
+        "#,
+    )
+    .await
+    else {
+        return;
+    };
+    let (s, b) = env
+        .client()
+        .post(
+            "/auth/register",
+            json!({ "email": "wait@cp.test", "username": "Waiting_one", "password": "waiting-pw-1" }),
+        )
+        .await;
+    assert_eq!(
+        s,
+        StatusCode::ACCEPTED,
+        "an unreachable realm is not a reason to refuse: {b}"
+    );
+    let id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM account WHERE email = 'wait@cp.test'")
+        .fetch_one(&env.pg)
+        .await
+        .unwrap();
+    let t = midgard_store::accounts::email_token(&env.pg, id, "verify", 1)
+        .await
+        .unwrap();
+    let (s, _) = env
+        .client()
+        .post("/auth/verify-email", json!({ "token": t }))
+        .await;
+    assert_eq!(s, StatusCode::OK);
+    let made: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM login WHERE userid = 'Waiting_one'")
+        .fetch_one(&env.my)
+        .await
+        .unwrap();
+    assert_eq!(made, 1, "the reachable realm got its game account");
+    let waiting: Option<Vec<u8>> =
+        sqlx::query_scalar("SELECT signup_secret FROM account WHERE id = $1")
+            .bind(id)
+            .fetch_one(&env.pg)
+            .await
+            .unwrap();
+    assert!(
+        waiting.is_some(),
+        "the data stays for the realm that was down"
+    );
+    // A later pass does not make a second account where there is one already
+    crate::signup::retry_waiting(&env.state).await;
+    let links: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM game_account_link WHERE account_id = $1")
+            .bind(id)
+            .fetch_one(&env.pg)
+            .await
+            .unwrap();
+    assert_eq!(links, 1);
+    env.drop().await;
+}
