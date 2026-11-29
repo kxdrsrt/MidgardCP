@@ -29,10 +29,17 @@ import { type Mode, getMode, setMode, subscribeMode } from '@/theme/theme'
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({ component: Root })
 
 function Root() {
+  const { t } = useTranslation()
   return (
     <div className="flex min-h-dvh flex-col">
+      <a
+        href="#main"
+        className="sr-only z-20 rounded-md bg-background px-3 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      >
+        {t('common.skipToContent')}
+      </a>
       <Header />
-      <main className="flex-1 px-4 py-8 sm:px-6">
+      <main id="main" tabIndex={-1} className="flex-1 px-4 py-8 outline-none sm:px-6">
         <Outlet />
       </main>
       <Footer />
@@ -99,6 +106,22 @@ function NavIcon({ icon: Icon }: { icon: LucideIcon }) {
   return <Icon className="size-4 shrink-0" aria-hidden="true" />
 }
 
+/** Tab and history entries name the page: "<heading of the page> – <server>" (the server delivers the same for a first load). */
+function useDocumentTitle(siteName: string, path: string) {
+  useEffect(() => {
+    const main = document.querySelector('main')
+    const apply = () => {
+      const heading = main?.querySelector('h1')?.textContent?.trim()
+      document.title = heading && heading !== siteName ? `${heading} – ${siteName}` : siteName
+    }
+    apply()
+    if (!main) return
+    const watch = new MutationObserver(apply)
+    watch.observe(main, { childList: true, subtree: true, characterData: true })
+    return () => watch.disconnect()
+  }, [siteName, path])
+}
+
 function Header() {
   const { t, i18n } = useTranslation()
   const session = useSession().data
@@ -122,9 +145,7 @@ function Header() {
   const logo = site?.logo_url ?? null
   const features = site?.features
   const hasDownloads = (useDownloads().data?.length ?? 0) > 0
-  useEffect(() => {
-    document.title = siteName
-  }, [siteName])
+  useDocumentTitle(siteName, path)
   // The uploaded logo is also the browser tab icon.
   useEffect(() => {
     const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')

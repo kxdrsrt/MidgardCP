@@ -200,7 +200,8 @@
     "next": "Weiter",
     "pages": "Seiten",
     "cancel": "Abbrechen",
-    "clearSearch": "Suche leeren"
+    "clearSearch": "Suche leeren",
+    "skipToContent": "Zum Inhalt springen"
   },
   "errors": {
     "email_disposable": "Adressen von Wegwerf-Mail-Diensten werden nicht akzeptiert. Bitte nimm deine echte E-Mail-Adresse.",

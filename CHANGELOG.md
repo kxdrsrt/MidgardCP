@@ -41,6 +41,8 @@ changes; they are always listed under **Breaking**.
 - Narrow screens: pages with a long unbreakable word or a wide row (downloads, Staff → Client assets, Donate, Modules) no longer scroll sideways; a one-column grid now has a minimum track width of 0.
 - A query that the server refused (module off, not found, not signed in) is not retried and shows its message at once.
 - Staff search by game account id finds the web account that the id is linked to before the one whose block it lies in (an ordinary id taken after a collision no longer points at a stranger).
+- The browser tab and history named every page like the server (the app overwrote the server's page title); now "<page heading> – <server>", also after navigating inside the app.
+- A "Skip to content" link is the first thing a keyboard reaches (WCAG 2.4.1).
 - Ten error codes had no translation (`no_mfa_pending`, `totp_not_started`, `reason_invalid`, …) and showed the generic error.
 - docs/09: a paragraph was torn into the middle of another one.
 

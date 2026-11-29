@@ -200,7 +200,8 @@
     "next": "Next",
     "pages": "Pages",
     "cancel": "Cancel",
-    "clearSearch": "Clear search"
+    "clearSearch": "Clear search",
+    "skipToContent": "Skip to content"
   },
   "errors": {
     "email_disposable": "Addresses of temporary mail services are not accepted. Please use your real e-mail address.",
