@@ -50,6 +50,8 @@ changes; they are always listed under **Breaking**.
 - Staff search by game account id finds the web account that the id is linked to before the one whose block it lies in (an ordinary id taken after a collision no longer points at a stranger).
 - The browser tab and history named every page like the server (the app overwrote the server's page title); now "<page heading> – <server>", also after navigating inside the app.
 - A "Skip to content" link is the first thing a keyboard reaches (WCAG 2.4.1).
+- A confirmed sign-up whose realm database could not be reached (a game server deploy) is no longer left without a game account: the sealed data is kept and the account is made on a later pass (every 5 minutes, up to 3 days). A pass never makes a second account in a realm that has one.
+- The 2FA step of the sign-in has a way out ("Use another account or method") that ends the half-open session. The 2FA QR code is made also when `server.public_url` has a port or a path (the issuer is the host). Unknown pages get a title and heading; the launcher preview in Staff → Modules loads the shipped font. The downloads page shows one slim "coming soon" row for a platform without downloads, and no platform rows at all when no download is recognised as one. English mails start their sentences with a capital letter.
 - Ten error codes had no translation (`no_mfa_pending`, `totp_not_started`, `reason_invalid`, …) and showed the generic error.
 - The game accounts page says what to do when no game account was made at confirmation (the name was taken meanwhile).
 - docs/09: a paragraph was torn into the middle of another one.

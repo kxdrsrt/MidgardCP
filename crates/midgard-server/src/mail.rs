@@ -329,7 +329,7 @@ pub fn verify_mail(locale: &str, name: &str, link: &str) -> Mail {
             &Parts {
                 hello: "Hello ",
                 name,
-                intro: vec!["please confirm your e-mail address"],
+                intro: vec!["Please confirm your e-mail address"],
                 button: Some(("Confirm e-mail", link)),
                 code: None,
                 outro: vec![
@@ -367,7 +367,7 @@ pub fn login_link_mail(locale: &str, name: &str, link: &str, code: &str, minutes
             &Parts {
                 hello: "Hello ",
                 name,
-                intro: vec!["sign in with one click"],
+                intro: vec!["Sign in with one click"],
                 button: Some(("Sign in", link)),
                 code: Some(("Or enter this code:", code)),
                 outro: vec![&small],
@@ -402,7 +402,7 @@ pub fn confirm_code_mail(locale: &str, name: &str, code: &str, minutes: i32) -> 
             &Parts {
                 hello: "Hello ",
                 name,
-                intro: vec!["here is your code to confirm the step in your account"],
+                intro: vec!["Here is your code to confirm the step in your account"],
                 button: None,
                 code: Some(("Your code:", code)),
                 outro: vec![&small],
@@ -437,7 +437,7 @@ pub fn signup_link_mail(locale: &str, name: &str, link: &str, code: &str, minute
             &Parts {
                 hello: "Hello ",
                 name,
-                intro: vec!["create your account and sign in with one click"],
+                intro: vec!["Create your account and sign in with one click"],
                 button: Some(("Create account", link)),
                 code: Some(("Or enter this code:", code)),
                 outro: vec![&small],
@@ -470,7 +470,7 @@ pub fn already_registered_mail(locale: &str, name: &str, link: &str) -> Mail {
                 hello: "Hello ",
                 name,
                 intro: vec![
-                    "somebody tried to register a new account with this e-mail address, but one already exists.",
+                    "Somebody tried to register a new account with this e-mail address, but one already exists.",
                     "Forgot your password? Set a new one here",
                 ],
                 button: Some(("Set a new password", link)),
@@ -502,7 +502,7 @@ pub fn reset_mail(locale: &str, name: &str, link: &str) -> Mail {
             &Parts {
                 hello: "Hello ",
                 name,
-                intro: vec!["set a new password with this link"],
+                intro: vec!["Set a new password with this link"],
                 button: Some(("Reset password", link)),
                 code: None,
                 outro: vec![
@@ -529,7 +529,7 @@ pub fn ticket_answered_mail(locale: &str, name: &str, subject: &str, link: &str)
             },
         )
     } else {
-        let intro = format!("the team replied to your ticket \"{subject}\"");
+        let intro = format!("The team replied to your ticket \"{subject}\"");
         Mail::new(
             format!("Reply to your ticket: {subject}"),
             &Parts {
@@ -568,7 +568,7 @@ pub fn account_deleted_mail(locale: &str, name: &str) -> Mail {
                 hello: "Hello ",
                 name,
                 intro: vec![
-                    "your web account was deleted: sign-in, e-mail address, links, tickets and waiting inbox entries are gone. Bookings, the security log and the vote history stay without a link to you.",
+                    "Your web account was deleted: sign-in, e-mail address, links, tickets and waiting inbox entries are gone. Bookings, the security log and the vote history stay without a link to you.",
                     "Your game accounts in the game itself are not affected.",
                 ],
                 button: None,
@@ -612,7 +612,7 @@ mod tests {
         // text part: link and code stay
         assert!(
             m.body
-                .contains("sign in with one click:\nhttps://cp.test/magic#tok")
+                .contains("Sign in with one click:\nhttps://cp.test/magic#tok")
         );
         assert!(m.body.contains("Or enter this code: 123 456"));
         let html = m.html(&brand());

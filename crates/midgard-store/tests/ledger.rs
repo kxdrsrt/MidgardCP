@@ -717,3 +717,86 @@ async fn a_donation_is_credited_once_and_refunds_take_back_what_the_balance_allo
     assert!(ledger::mismatches(&pg).await.unwrap().is_empty());
     drop_db(pg, admin, name).await;
 }
+
+#[tokio::test]
+async fn game_account_data_waits_for_an_unreachable_realm_and_is_given_up_after_days() {
+    use midgard_store::accounts::{self, CreateMaster};
+    let Some((pg, admin, name)) = db().await else {
+        return;
+    };
+    let id = |email: &str, nick: &str, verified: bool| {
+        let pg = pg.clone();
+        let (email, nick) = (email.to_owned(), nick.to_owned());
+        async move {
+            match accounts::create_master(
+                &pg,
+                &email,
+                &nick,
+                "hash",
+                "en",
+                Some(b"sealed"),
+                verified,
+            )
+            .await
+            .unwrap()
+            {
+                CreateMaster::Created(id) => id,
+                _ => panic!("not created"),
+            }
+        }
+    };
+    let fresh = id("a@cp.test", "Fresh_one", true).await;
+    let stale = id("b@cp.test", "Stale_one", true).await;
+    let unconfirmed = id("c@cp.test", "Unconfirmed", false).await;
+
+    // Taken once; put back after a failed pass, and only if nothing else is stored.
+    assert_eq!(
+        accounts::take_signup_secret(&pg, fresh).await.unwrap(),
+        Some(b"sealed".to_vec())
+    );
+    assert_eq!(
+        accounts::take_signup_secret(&pg, fresh).await.unwrap(),
+        None
+    );
+    accounts::keep_signup_secret(&pg, fresh, b"sealed")
+        .await
+        .unwrap();
+    accounts::keep_signup_secret(&pg, fresh, b"other")
+        .await
+        .unwrap();
+    assert_eq!(
+        accounts::take_signup_secret(&pg, fresh).await.unwrap(),
+        Some(b"sealed".to_vec())
+    );
+    accounts::keep_signup_secret(&pg, fresh, b"sealed")
+        .await
+        .unwrap();
+
+    let (ids, gave_up) = accounts::waiting_for_game_accounts(&pg, 3).await.unwrap();
+    assert_eq!(gave_up, 0);
+    assert!(
+        ids.contains(&fresh) && ids.contains(&stale),
+        "confirmed ones wait"
+    );
+    assert!(
+        !ids.contains(&unconfirmed),
+        "an unconfirmed address is not a reason to make accounts"
+    );
+
+    sqlx::query("UPDATE account SET created_at = now() - interval '5 days' WHERE id = $1")
+        .bind(stale)
+        .execute(&pg)
+        .await
+        .unwrap();
+    let (ids, gave_up) = accounts::waiting_for_game_accounts(&pg, 3).await.unwrap();
+    assert_eq!(
+        (ids, gave_up),
+        (vec![fresh], 1),
+        "the old one is dropped with its sealed password"
+    );
+    assert_eq!(
+        accounts::take_signup_secret(&pg, stale).await.unwrap(),
+        None
+    );
+    drop_db(pg, admin, name).await;
+}

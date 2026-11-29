@@ -114,7 +114,6 @@ pub async fn create_master(
     })
 }
 
-/// The account whose id starts with these 12 hex digits (the sign-in handle of other sites is made of them).
 /// Form sign-ups (they have a password, no linked sign-in, game account, role or booking) whose address is still
 /// unconfirmed after `days`: with the avatar file name to remove.
 pub async fn stale_unverified(
@@ -182,6 +181,41 @@ pub async fn take_signup_secret(pool: &PgPool, id: Uuid) -> Result<Option<Vec<u8
     }
     tx.commit().await?;
     Ok(secret)
+}
+
+/// Puts the sealed game-account data back after a realm could not be reached, so a later pass can finish the job
+/// (only if nothing else was stored meanwhile).
+pub async fn keep_signup_secret(pool: &PgPool, id: Uuid, secret: &[u8]) -> Result<(), StoreError> {
+    sqlx::query("UPDATE account SET signup_secret = $2 WHERE id = $1 AND signup_secret IS NULL")
+        .bind(id)
+        .bind(secret)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+/// Accounts with a confirmed address whose game accounts still wait (a realm was not reachable): the ones younger
+/// than `days` to try again, and how many older ones were given up (their sealed data is deleted).
+pub async fn waiting_for_game_accounts(
+    pool: &PgPool,
+    days: i32,
+) -> Result<(Vec<Uuid>, u64), StoreError> {
+    let gave_up = sqlx::query(
+        "UPDATE account SET signup_secret = NULL \
+         WHERE signup_secret IS NOT NULL AND email_verified_at IS NOT NULL \
+           AND created_at < now() - make_interval(days => $1)",
+    )
+    .bind(days)
+    .execute(pool)
+    .await?
+    .rows_affected();
+    let ids = sqlx::query_scalar(
+        "SELECT id FROM account WHERE signup_secret IS NOT NULL AND email_verified_at IS NOT NULL \
+         ORDER BY created_at LIMIT 100",
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok((ids, gave_up))
 }
 
 pub async fn by_id(pool: &PgPool, id: Uuid) -> Result<Option<Account>, StoreError> {

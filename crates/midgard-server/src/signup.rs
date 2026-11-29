@@ -275,9 +275,17 @@ pub async fn provision(
         .ok()
         .flatten()
         .map(|a| a.master_no);
+    let mut unreachable = false;
     for cfg in provisioned_realms(st) {
+        // A pass that was repeated after a realm could not be reached must not make a second account elsewhere
+        if accounts::links(&st.pg, account_id, &cfg.id)
+            .await
+            .is_ok_and(|l| !l.is_empty())
+        {
+            continue;
+        }
         if secret.claims.contains(&cfg.id) {
-            claim(st, account_id, cfg, &secret, userid).await;
+            unreachable |= claim(st, account_id, cfg, &secret, userid).await;
             continue;
         }
         let Some(write) = st.api.realms.get(&cfg.id).and_then(|p| p.write.as_ref()) else {
@@ -318,8 +326,15 @@ pub async fn provision(
                 .await;
             }
             Err(e) => {
+                unreachable |= matches!(e, midgard_rathena::accounts::GameAccountError::Db(_));
                 tracing::warn!(realm = %cfg.id, error = %e, "game account not made at sign-up")
             }
+        }
+    }
+    if unreachable {
+        // The realm's database was down (a game server deploy, say): the pass is repeated, see `retry_waiting`
+        if let Err(e) = accounts::keep_signup_secret(&st.pg, account_id, sealed).await {
+            tracing::error!(%account_id, error = %e, "keeping the game-account data for a retry failed");
         }
     }
     crate::api::admin::sync_role_groups(st, account_id, false, None).await;
@@ -347,21 +362,28 @@ pub async fn reserved_id(
 }
 
 /// Links the game account that existed before the master account. The password is checked again: it may have changed
-/// while the e-mail address waited for its confirmation.
+/// while the e-mail address waited for its confirmation. `true` if the realm's database could not be reached.
 async fn claim(
     st: &AppState,
     account_id: Uuid,
     cfg: &midgard_core::RealmConfig,
     secret: &GameSecret,
     userid: &str,
-) {
+) -> bool {
     let Some(pools) = st.api.realms.get(&cfg.id) else {
-        return;
+        return false;
     };
     let found = game::check_login(&pools.read, cfg.password_scheme, userid, &secret.password).await;
+    if matches!(
+        found,
+        Err(midgard_rathena::accounts::GameAccountError::Db(_))
+    ) {
+        tracing::warn!(realm = %cfg.id, "game account to link at sign-up: realm not reachable");
+        return true;
+    }
     let Ok(Some((id, name))) = found else {
         tracing::warn!(realm = %cfg.id, "game account to link at sign-up: password no longer matches");
-        return;
+        return false;
     };
     match accounts::add_link(&st.pg, account_id, &cfg.id, id as i32, &name, false).await {
         Ok(true) => {
@@ -379,21 +401,47 @@ async fn claim(
         Ok(false) => tracing::warn!(realm = %cfg.id, "game account already linked"),
         Err(e) => tracing::error!(realm = %cfg.id, error = %e, "linking the game account failed"),
     }
+    false
 }
 
-/// Hourly: deletes sign-ups whose address nobody confirmed (`security.unverified_account_days`), so a name or an
-/// address cannot be held for ever by someone who never meant to play.
+/// Every few minutes: deletes sign-ups whose address nobody confirmed (`security.unverified_account_days`, hourly), so
+/// a name or an address cannot be held for ever by someone who never meant to play, and finishes the game accounts of
+/// confirmed sign-ups that a realm could not take because its database was down.
 pub fn spawn_jobs(st: AppState) {
     tokio::spawn(async move {
-        let mut tick = tokio::time::interval(std::time::Duration::from_secs(3600));
+        let mut tick = tokio::time::interval(std::time::Duration::from_secs(300));
+        let mut round = 0u32;
         loop {
             tick.tick().await;
-            let n = purge_unverified(&st).await;
-            if n > 0 {
-                tracing::info!(n, "deleted sign-ups with an unconfirmed address");
+            retry_waiting(&st).await;
+            if round.is_multiple_of(12) {
+                let n = purge_unverified(&st).await;
+                if n > 0 {
+                    tracing::info!(n, "deleted sign-ups with an unconfirmed address");
+                }
             }
+            round = round.wrapping_add(1);
         }
     });
+}
+
+/// Days a confirmed sign-up keeps trying to get its game accounts (the sealed password is deleted after that).
+const WAITING_DAYS: i32 = 3;
+
+/// One pass of the retry: makes the game accounts that were left over because a realm could not be reached.
+pub async fn retry_waiting(st: &AppState) {
+    let Ok((ids, gave_up)) = accounts::waiting_for_game_accounts(&st.pg, WAITING_DAYS).await else {
+        return;
+    };
+    if gave_up > 0 {
+        tracing::warn!(
+            n = gave_up,
+            "gave up making game accounts for sign-ups older than {WAITING_DAYS} days"
+        );
+    }
+    for id in ids {
+        after_verification(st, id).await;
+    }
 }
 
 /// One pass of [`spawn_jobs`]; returns how many accounts it deleted.
