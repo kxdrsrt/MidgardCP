@@ -448,7 +448,7 @@ async fn call(st: &AppState, caller: &Caller<'_>, name: &str, a: &Value) -> Resu
             if q.chars().count() > 100 {
                 return Err("query_too_long".into());
             }
-            let rows = midgard_store::staff::search(&st.pg, q, 50)
+            let rows = midgard_store::staff::search(&st.pg, q, 50, None)
                 .await
                 .map_err(|e| e.to_string())?;
             let rows: Vec<admin::AccountSummary> = rows.into_iter().map(Into::into).collect();

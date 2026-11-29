@@ -500,6 +500,23 @@ async fn register_verify_and_create_a_game_account_that_rathena_accepts() {
     assert_eq!(s, StatusCode::OK);
     assert_eq!(list.as_array().unwrap().len(), 1, "{list}");
     assert_eq!(list[0]["userid"], "Player");
+    // The game account has an id of the master account's block of three: the same in every realm, next to the others.
+    let master_no: i64 =
+        sqlx::query_scalar("SELECT master_no FROM account WHERE username = 'Player'")
+            .fetch_one(&env.pg)
+            .await
+            .unwrap();
+    let base = 2_000_000 + 3 * (master_no as u32 - 1);
+    assert_eq!(list[0]["account_id"], base, "slot 0 of the block: {list}");
+    // a second one made in the control panel takes the next id of the block
+    let (s, b) = c
+        .post(
+            "/me/realms/hr/game-accounts",
+            json!({ "userid": "Player_two", "password": "ingame77", "sex": "M" }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{b}");
+    assert_eq!(b["account_id"], base + 1, "{b}");
     assert_eq!(list[0]["created_by_cp"], true);
     let waiting: Option<Vec<u8>> =
         sqlx::query_scalar("SELECT signup_secret FROM account WHERE id = $1")
@@ -570,10 +587,26 @@ async fn register_verify_and_create_a_game_account_that_rathena_accepts() {
     // More game accounts by hand still work; the name is taken for good.
     let (s, b) = c.post("/me/realms/hr/game-accounts", create.clone()).await;
     assert_eq!(s, StatusCode::CREATED, "{b}");
+    assert_eq!(b["account_id"], base + 2, "the third id of the block: {b}");
+    let (s, b) = c
+        .post(
+            "/me/realms/hr/game-accounts",
+            json!({ "userid": "Player_four", "password": "ingame77", "sex": "M" }),
+        )
+        .await;
     assert_eq!(
-        c.post("/me/realms/hr/game-accounts", create).await.0,
-        StatusCode::CONFLICT,
-        "name taken"
+        (s, b["code"].as_str()),
+        (StatusCode::CONFLICT, Some("game_account_limit")),
+        "three per master account: {b}"
+    );
+    assert_eq!(
+        c.get("/me/realms/hr/game-accounts")
+            .await
+            .1
+            .as_array()
+            .unwrap()
+            .len(),
+        3
     );
     let (_, b) = env
         .client()
@@ -6176,7 +6209,7 @@ async fn sign_in_with_providers() {
         (StatusCode::UNPROCESSABLE_ENTITY, Some("username_invalid"))
     );
     let (s, b, _) = dina
-        .complete(&env, json!({ "username": "Dina_cp", "password": "short" }))
+        .complete(&env, json!({ "username": "Dina_cp", "password": "abc" }))
         .await;
     assert!(s.is_client_error(), "a weak password is refused: {b}");
     let (s, b, cookies) = dina
@@ -9842,6 +9875,38 @@ async fn every_page_has_its_own_link_preview_that_the_owner_can_change() {
             || online.contains("Example RO – Who's Online"),
         "{online}"
     );
+    env.drop().await;
+}
+
+#[tokio::test]
+async fn a_reserved_id_that_a_hand_made_row_took_falls_back_to_an_ordinary_id() {
+    let Some(env) = Env::new().await else { return };
+    let mut c = env.client();
+    let (s, b) = c.post("/auth/register", json!({ "email": "clash@cp.test", "username": "Clash_user", "password": "clash-password-1" })).await;
+    assert_eq!(s, StatusCode::ACCEPTED, "{b}");
+    let (id, master_no): (uuid::Uuid, i64) =
+        sqlx::query_as("SELECT id, master_no FROM account WHERE email = 'clash@cp.test'")
+            .fetch_one(&env.pg)
+            .await
+            .unwrap();
+    let base = 2_000_000 + 3 * (master_no as u32 - 1);
+    sqlx::query("INSERT INTO login (account_id, userid, user_pass, sex, email) VALUES (?, 'Handmade', 'x', 'M', 'a@a.com')")
+        .bind(base)
+        .execute(&env.my)
+        .await
+        .unwrap();
+    let t = midgard_store::accounts::email_token(&env.pg, id, "verify", 1)
+        .await
+        .unwrap();
+    assert_eq!(
+        c.post("/auth/verify-email", json!({ "token": t })).await.0,
+        StatusCode::NO_CONTENT
+    );
+    let got: u32 = sqlx::query_scalar("SELECT account_id FROM login WHERE userid = 'Clash_user'")
+        .fetch_one(&env.my)
+        .await
+        .unwrap();
+    assert_ne!(got, base, "the id was taken by a row made by hand");
     env.drop().await;
 }
 

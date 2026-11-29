@@ -261,8 +261,17 @@ pub async fn search(
     if q.chars().count() > 100 {
         return Err(ApiError::bad("query_too_long"));
     }
+    // A game account id (or a master account number written `#12`) finds the master account it belongs to.
+    let digits = q.trim().trim_start_matches('#');
+    let master_no = digits.parse::<u32>().ok().and_then(|n| {
+        if q.trim().starts_with('#') {
+            Some(i64::from(n))
+        } else {
+            midgard_core::ids::master_of(st.api.config.security.game_account_id_base, n)
+        }
+    });
     Ok(Json(
-        staff::search(&st.pg, &q, 50)
+        staff::search(&st.pg, &q, 50, master_no)
             .await?
             .into_iter()
             .map(Into::into)
@@ -298,6 +307,10 @@ pub struct StaffCharView {
 pub struct AccountDetail {
     #[serde(flatten)]
     account: AccountSummary,
+    /// Number of the master account: its game accounts have the ids of block `master_no`.
+    master_no: i64,
+    /// The three game account ids reserved for this master account (the same in every realm).
+    reserved_ids: Vec<u32>,
     game: Vec<GameAccountStaffView>,
     audit: Vec<AuditView>,
 }
@@ -388,8 +401,18 @@ pub(crate) async fn account_detail(st: &AppState, id: Uuid) -> ApiResult<Account
             },
         });
     }
+    let master_no = midgard_store::accounts::by_id(&st.pg, id)
+        .await?
+        .map_or(0, |m| m.master_no);
     Ok(AccountDetail {
         account: a.into(),
+        master_no,
+        reserved_ids: midgard_core::ids::block(
+            st.api.config.security.game_account_id_base,
+            master_no,
+        )
+        .map(|b| b.to_vec())
+        .unwrap_or_default(),
         game: games,
         audit: staff::audit_for(&st.pg, id, 50)
             .await?

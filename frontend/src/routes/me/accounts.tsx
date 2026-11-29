@@ -25,6 +25,9 @@ function Accounts() {
   const key = ['game-accounts', realm]
   const list = useQuery({ queryKey: key, queryFn: () => api<GameAccount[]>(`/me/realms/${realm}/game-accounts`), enabled: !!realm })
   const [notice, setNotice] = useState<string | null>(null)
+  const max = current?.max_game_accounts ?? 0
+  const used = list.data?.length ?? 0
+  const full = max > 0 && used >= max
 
   return (
     <Page title={current ? `${t('games.title')} · ${current.name}` : t('games.title')}>
@@ -60,7 +63,12 @@ function Accounts() {
           )}
         </CardContent>
       </Card>
-      {realm && (
+      {realm && max > 0 && (
+        <p className="text-sm text-muted-foreground" role="status">
+          {full ? t('games.full', { max }) : t('games.count', { count: used, max })}
+        </p>
+      )}
+      {realm && !full && (
         <div className="grid gap-6 md:grid-cols-2">
           <CreateForm realm={realm} onDone={(m) => { setNotice(m); void qc.invalidateQueries({ queryKey: key }) }} />
           <LinkForm realm={realm} onDone={(m) => { setNotice(m); void qc.invalidateQueries({ queryKey: key }) }} />

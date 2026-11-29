@@ -151,7 +151,9 @@
     "created": "Game account created. You can log in to the game now.",
     "linked": "Game account linked.",
     "linkedCredits_one": "Game account linked – {{count}} credit from FluxCP booked.",
-    "linkedCredits_other": "Game account linked – {{count}} credits from FluxCP booked."
+    "linkedCredits_other": "Game account linked – {{count}} credits from FluxCP booked.",
+    "count": "{{count}} of {{max}} game accounts used in this realm. You can add more here.",
+    "full": "You have all {{max}} game accounts of this realm."
   },
   "security": {
     "title": "Security",
@@ -597,7 +599,9 @@
     "revokeDone": "Taken back. The player sees the reason in their inbox.",
     "deleteAccount": "Delete account…",
     "deleteConfirm": "Delete \"{{name}}\" on request? Personal data is removed and the person gets a mail. Enter the reason above.",
-    "deleteNow": "Delete"
+    "deleteNow": "Delete",
+    "masterNo": "Master account no. {{no}}",
+    "reservedIds": "Reserved game account ids"
   },
   "news": {
     "title": "News",

@@ -108,6 +108,10 @@ function AccountPage() {
       </Card>
       )}
 
+      <p className="text-sm text-muted-foreground">
+        {t('admin.masterNo', { no: a.master_no })} · {t('admin.reservedIds')}: <span className="font-mono">{a.reserved_ids.join(', ')}</span>
+      </p>
+
       {a.game.map((g) => (
         <Card key={`${g.realm}:${g.account_id}`}>
           <CardHeader>

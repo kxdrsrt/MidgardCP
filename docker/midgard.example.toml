@@ -21,6 +21,10 @@ open_registration = true
 # block_disposable_email = true
 # email_domain_block = ["spam.example"]       # more domains (and their subdomains) to refuse
 # email_domain_allow = ["mail.tm"]            # accept these although a list has them
+# Game accounts per master account and realm; the first three get the ids of the master account's block
+# (game_account_id_base + 3 * (master number - 1) + slot), the same in every realm.
+# max_game_accounts_per_realm = 3
+# game_account_id_base = 2000000             # rAthena's start_account_id
 
 [mail]
 smtp_url = "smtp://cp@mail.example.org:587?tls=required"  # STARTTLS; smtps://…:465 for TLS; plain smtp:// is unencrypted

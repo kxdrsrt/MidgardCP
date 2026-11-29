@@ -47,6 +47,9 @@ fn game_email(email: &str) -> &str {
 
 /// Creates a game account; returns its `account_id`. The insert checks the name in the same statement (the
 /// `login` table is MyISAM: a single statement holds the table lock, so two requests cannot both create the name).
+///
+/// With `account_id` the account gets that id (the master account's reserved one). If the id is in use already (a row
+/// somebody made by hand) the account gets the next free ordinary id instead and the caller sees the id that was used.
 pub async fn create(
     write: &MySqlPool,
     scheme: PasswordScheme,
@@ -54,11 +57,38 @@ pub async fn create(
     pw: &str,
     sex: char,
     email: &str,
+    account_id: Option<u32>,
 ) -> Result<u32, GameAccountError> {
     check_userid(userid)?;
     check_password(pw)?;
     if !matches!(sex, 'M' | 'F') {
         return Err(GameAccountError::Invalid("sex_invalid"));
+    }
+    if let Some(id) = account_id {
+        let res = sqlx::query(
+            "INSERT INTO `login` (`account_id`, `userid`, `user_pass`, `sex`, `email`, `group_id`) \
+             SELECT ?, ?, ?, ?, ?, 0 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `login` WHERE `userid` = ?) \
+             AND NOT EXISTS (SELECT 1 FROM `login` WHERE `account_id` = ?)",
+        )
+        .bind(id)
+        .bind(userid)
+        .bind(password::hash(scheme, pw))
+        .bind(sex.to_string())
+        .bind(game_email(email))
+        .bind(userid)
+        .bind(id)
+        .execute(write)
+        .await?;
+        if res.rows_affected() == 1 {
+            return Ok(id);
+        }
+        if userid_exists(write, userid).await? {
+            return Err(GameAccountError::Taken);
+        }
+        tracing::warn!(
+            account_id = id,
+            "reserved game account id is in use: taking an ordinary id"
+        );
     }
     let res = sqlx::query(
         "INSERT INTO `login` (`userid`, `user_pass`, `sex`, `email`, `group_id`) \

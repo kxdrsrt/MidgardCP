@@ -30,12 +30,14 @@ pub struct Account {
     pub is_staff: bool,
     /// File name of the profile picture (`assets/avatar/<name>`), if there is one.
     pub avatar: Option<String>,
+    /// Number of the master account: its game accounts have the ids of block `master_no` (see `midgard_core::ids`).
+    pub master_no: i64,
 }
 
 const ACCOUNT_COLS: &str = "a.id, a.email::text AS email, a.email_verified_at IS NOT NULL AS email_verified, \
     a.password_hash, a.display_name, a.username::text AS username, a.locale, a.preferred_realm, a.is_admin, a.status, a.auth_epoch, \
     EXISTS (SELECT 1 FROM account_totp t WHERE t.account_id = a.id AND t.confirmed_at IS NOT NULL) AS has_totp, \
-    EXISTS (SELECT 1 FROM account_role r WHERE r.account_id = a.id) AS is_staff, a.avatar";
+    EXISTS (SELECT 1 FROM account_role r WHERE r.account_id = a.id) AS is_staff, a.avatar, a.master_no";
 
 pub async fn by_email(pool: &PgPool, email: &str) -> Result<Option<Account>, StoreError> {
     let sql = format!("SELECT {ACCOUNT_COLS} FROM account a WHERE a.email = $1");

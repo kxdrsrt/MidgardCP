@@ -28,7 +28,13 @@ const ROW: &str = "a.id, a.email::text AS email, a.display_name, a.status, a.ema
               FROM game_account_link l WHERE l.account_id = a.id), '{}') AS game_accounts";
 
 /// Web accounts whose e-mail, name or linked game user id contains `q` (case-insensitive), newest first.
-pub async fn search(pool: &PgPool, q: &str, limit: i64) -> Result<Vec<AccountRow>, StoreError> {
+/// `master_no` is the number a typed game account id leads to (`midgard_core::ids::master_of`), if the query is one.
+pub async fn search(
+    pool: &PgPool,
+    q: &str,
+    limit: i64,
+    master_no: Option<i64>,
+) -> Result<Vec<AccountRow>, StoreError> {
     let pattern = format!(
         "%{}%",
         q.trim()
@@ -39,11 +45,13 @@ pub async fn search(pool: &PgPool, q: &str, limit: i64) -> Result<Vec<AccountRow
     let sql = format!(
         "SELECT {ROW} FROM account a WHERE $1 = '%%' OR a.email::text ILIKE $1 OR a.display_name ILIKE $1 \
          OR EXISTS (SELECT 1 FROM game_account_link l WHERE l.account_id = a.id AND l.userid ILIKE $1) \
+         OR a.master_no = $3 \
          ORDER BY a.created_at DESC LIMIT $2"
     );
     Ok(sqlx::query_as(sqlx::AssertSqlSafe(sql))
         .bind(pattern)
         .bind(limit)
+        .bind(master_no)
         .fetch_all(pool)
         .await?)
 }

@@ -19,6 +19,8 @@ pub struct RealmView {
     name: String,
     /// How web inbox items reach this realm: `none`, `rodex` (mail to a character) or `claim` (courier NPC).
     delivery: String,
+    /// Game accounts one master account may have in this realm.
+    max_game_accounts: u32,
 }
 
 /// Configured and enabled realms.
@@ -39,6 +41,7 @@ pub async fn realms(State(st): State<AppState>) -> Json<Vec<RealmView>> {
                     midgard_core::DeliveryMode::Claim => "claim",
                 }
                 .into(),
+                max_game_accounts: st.api.config.security.max_game_accounts_per_realm,
             })
             .collect(),
     )
@@ -158,6 +161,13 @@ pub async fn create(
         &b.password,
         sex,
         &auth.account.email,
+        crate::signup::reserved_id(
+            &st,
+            auth.account.id,
+            Some(auth.account.master_no),
+            &realm_id,
+        )
+        .await,
     )
     .await?;
     if !accounts::add_link(

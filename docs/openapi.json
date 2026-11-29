@@ -11792,6 +11792,8 @@
           {
             "type": "object",
             "required": [
+              "master_no",
+              "reserved_ids",
               "game",
               "audit"
             ],
@@ -11807,6 +11809,20 @@
                 "items": {
                   "$ref": "#/components/schemas/GameAccountStaffView"
                 }
+              },
+              "master_no": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Number of the master account: its game accounts have the ids of block `master_no`."
+              },
+              "reserved_ids": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                },
+                "description": "The three game account ids reserved for this master account (the same in every realm)."
               }
             }
           }
@@ -17715,7 +17731,8 @@
         "required": [
           "id",
           "name",
-          "delivery"
+          "delivery",
+          "max_game_accounts"
         ],
         "properties": {
           "delivery": {
@@ -17724,6 +17741,12 @@
           },
           "id": {
             "type": "string"
+          },
+          "max_game_accounts": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Game accounts one master account may have in this realm.",
+            "minimum": 0
           },
           "name": {
             "type": "string"
@@ -17814,7 +17837,7 @@
               "string",
               "null"
             ],
-            "description": "Only if the master password does not fit the game's limits (6–23 printable ASCII, no spaces) or should differ."
+            "description": "Only if the master password does not fit the game's limits (4–23 printable ASCII, no spaces) or should differ."
           },
           "game_username": {
             "type": [

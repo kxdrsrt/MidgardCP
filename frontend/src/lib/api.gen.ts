@@ -2852,6 +2852,13 @@ export interface components {
         AccountDetail: components["schemas"]["AccountSummary"] & {
             audit: components["schemas"]["AuditView"][];
             game: components["schemas"]["GameAccountStaffView"][];
+            /**
+             * Format: int64
+             * @description Number of the master account: its game accounts have the ids of block `master_no`.
+             */
+            master_no: number;
+            /** @description The three game account ids reserved for this master account (the same in every realm). */
+            reserved_ids: number[];
         };
         AccountSummary: {
             created_at: string;
@@ -4787,6 +4794,11 @@ export interface components {
             /** @description How web inbox items reach this realm: `none`, `rodex` (mail to a character) or `claim` (courier NPC). */
             delivery: string;
             id: string;
+            /**
+             * Format: int32
+             * @description Game accounts one master account may have in this realm.
+             */
+            max_game_accounts: number;
             name: string;
         };
         ReasonBody: {
@@ -4814,7 +4826,7 @@ export interface components {
             /** @description Profile picture, base64 or `data:` URL (PNG, JPEG, WebP or GIF); optional. */
             avatar?: string | null;
             email: string;
-            /** @description Only if the master password does not fit the game's limits (6–23 printable ASCII, no spaces) or should differ. */
+            /** @description Only if the master password does not fit the game's limits (4–23 printable ASCII, no spaces) or should differ. */
             game_password?: string | null;
             /** @description Name of the game accounts: needed only if the user name does not fit the game's limits, or should differ. */
             game_username?: string | null;

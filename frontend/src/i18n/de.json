@@ -151,7 +151,9 @@
     "created": "Spielkonto angelegt. Du kannst dich jetzt im Spiel anmelden.",
     "linked": "Spielkonto verknüpft.",
     "linkedCredits_one": "Spielkonto verknüpft – {{count}} Credit aus FluxCP gutgeschrieben.",
-    "linkedCredits_other": "Spielkonto verknüpft – {{count}} Credits aus FluxCP gutgeschrieben."
+    "linkedCredits_other": "Spielkonto verknüpft – {{count}} Credits aus FluxCP gutgeschrieben.",
+    "count": "{{count}} von {{max}} Spielkonten in diesem Realm angelegt. Du kannst hier weitere hinzufügen.",
+    "full": "Du hast alle {{max}} Spielkonten dieses Realms."
   },
   "security": {
     "title": "Sicherheit",
@@ -597,7 +599,9 @@
     "revokeDone": "Zurückgenommen. Der Spieler sieht den Grund in seiner Inbox.",
     "deleteAccount": "Konto löschen…",
     "deleteConfirm": "„{{name}}“ auf Anfrage löschen? Persönliche Daten werden entfernt, die Person bekommt eine Mail. Grund oben eintragen.",
-    "deleteNow": "Löschen"
+    "deleteNow": "Löschen",
+    "masterNo": "Master-Konto Nr. {{no}}",
+    "reservedIds": "Reservierte Spielkonto-IDs"
   },
   "news": {
     "title": "News",

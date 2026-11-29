@@ -270,6 +270,11 @@ pub async fn provision(
     } else {
         secret.userid.as_str()
     };
+    let master_no = accounts::by_id(&st.pg, account_id)
+        .await
+        .ok()
+        .flatten()
+        .map(|a| a.master_no);
     for cfg in provisioned_realms(st) {
         if secret.claims.contains(&cfg.id) {
             claim(st, account_id, cfg, &secret, userid).await;
@@ -286,6 +291,7 @@ pub async fn provision(
             &secret.password,
             secret.sex,
             email,
+            reserved_id(st, account_id, master_no, &cfg.id).await,
         )
         .await
         {
@@ -316,6 +322,27 @@ pub async fn provision(
             }
         }
     }
+}
+
+/// The id the next game account of this master account gets in a realm: the lowest free one of its block of three
+/// (see `midgard_core::ids`); `None` without a number or when all three are used (then an ordinary id is taken).
+pub async fn reserved_id(
+    st: &AppState,
+    account_id: Uuid,
+    master_no: Option<i64>,
+    realm_id: &str,
+) -> Option<u32> {
+    let used: Vec<i64> = accounts::links(&st.pg, account_id, realm_id)
+        .await
+        .ok()?
+        .iter()
+        .map(|l| i64::from(l.game_account_id))
+        .collect();
+    midgard_core::ids::next_free(
+        st.api.config.security.game_account_id_base,
+        master_no?,
+        &used,
+    )
 }
 
 /// Links the game account that existed before the master account. The password is checked again: it may have changed

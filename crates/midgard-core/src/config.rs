@@ -679,8 +679,13 @@ pub struct SecurityConfig {
     pub login_by_email_code: bool,
     #[serde(default = "default_true")]
     pub require_2fa_for_admins: bool,
+    /// Game accounts per master account and realm (the first one is made at sign-up). The first three get the ids of
+    /// the master account's block ([`crate::ids`]); more would get ordinary ids.
     #[serde(default = "default_max_game_accounts")]
     pub max_game_accounts_per_realm: u32,
+    /// The first game account id handed out in a realm: rAthena's `start_account_id`, 2000000 by default.
+    #[serde(default = "default_game_account_id_base")]
+    pub game_account_id_base: u32,
     /// Refuse sign-ups (and address changes) with an address from a throw-away mail service (mail.tm, 10minutemail,
     /// …; built-in list of about 10 000 domains).
     #[serde(default = "default_true")]
@@ -700,7 +705,11 @@ fn default_idle_days() -> u32 {
     7
 }
 fn default_max_game_accounts() -> u32 {
-    5
+    3
+}
+
+fn default_game_account_id_base() -> u32 {
+    2_000_000
 }
 
 impl Default for SecurityConfig {
@@ -716,6 +725,7 @@ impl Default for SecurityConfig {
             login_by_email_code: true,
             require_2fa_for_admins: true,
             max_game_accounts_per_realm: default_max_game_accounts(),
+            game_account_id_base: default_game_account_id_base(),
             block_disposable_email: true,
             email_domain_block: Vec::new(),
             email_domain_allow: Vec::new(),
