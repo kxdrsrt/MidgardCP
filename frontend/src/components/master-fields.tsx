@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AvatarPicker } from '@/components/avatar-picker'
 import { Field } from '@/components/form'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { blobToDataUrl } from '@/lib/avatar-image'
 
 /** The game client takes `A-Z a-z 0-9 _` (4–23) as name and printable ASCII without spaces (4–23) as password. */
@@ -17,9 +18,9 @@ export function useMasterFields(initialName = '') {
   const [gameUsername, setGameUsername] = useState('')
   const [gamePassword, setGamePassword] = useState('')
   // The master name or password may be fine for the site but not for the game: then the game part is a must.
-  const mustSeparate =
-    (username.trim() !== '' && !GAME_NAME.test(username.trim())) ||
-    (password !== '' && !GAME_PASSWORD.test(password))
+  const mustName = username.trim() !== '' && !GAME_NAME.test(username.trim())
+  const mustPassword = password !== '' && !GAME_PASSWORD.test(password)
+  const mustSeparate = mustName || mustPassword
   const showGame = separate || mustSeparate
   return {
     username,
@@ -28,6 +29,8 @@ export function useMasterFields(initialName = '') {
     setPassword,
     avatar,
     setAvatar,
+    mustName,
+    mustPassword,
     mustSeparate,
     showGame,
     separate,
@@ -100,22 +103,35 @@ export function MasterFields({ state: m }: { state: MasterFieldsState }) {
       </label>
       {m.showGame && (
         <>
+          {m.mustSeparate && (
+            <Alert role="alert" className="border-accent-ink/60">
+              <AlertTitle>{t('auth.gameRequiredTitle')}</AlertTitle>
+              <AlertDescription>
+                {m.mustName && <p>{t('auth.gameRequiredName')}</p>}
+                {m.mustPassword && <p>{t('auth.gameRequiredPassword')}</p>}
+              </AlertDescription>
+            </Alert>
+          )}
           <Field
             id="game-username"
+            star={m.mustName}
+            required={m.mustName}
             label={t('auth.gameUsername')}
             value={m.gameUsername}
             onChange={m.setGameUsername}
             autoComplete="off"
-            hint={t('auth.gameUsernameHint')}
+            hint={t(m.mustName ? 'auth.gameUsernameHintRequired' : 'auth.gameUsernameHint')}
           />
           <Field
             id="game-password"
+            star={m.mustPassword}
+            required={m.mustPassword}
             label={t('auth.gamePassword')}
             type="password"
             value={m.gamePassword}
             onChange={m.setGamePassword}
             autoComplete="new-password"
-            hint={t('auth.gamePasswordHint')}
+            hint={t(m.mustPassword ? 'auth.gamePasswordHintRequired' : 'auth.gamePasswordHint')}
           />
         </>
       )}

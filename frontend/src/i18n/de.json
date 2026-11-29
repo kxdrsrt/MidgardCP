@@ -108,7 +108,12 @@
     "resendMail": "Weitere E-Mail senden",
     "resendIn": "Weitere E-Mail in {{seconds}} s",
     "resentMail": "Eine weitere E-Mail ist unterwegs (schau auch im Spam-Ordner nach). Der ältere Link und Code gelten weiter, bis sie ablaufen.",
-    "requiredHint": "* Pflichtfeld"
+    "requiredHint": "* Pflichtfeld",
+    "gameRequiredTitle": "Dein Spielkonto braucht einen eigenen Namen oder ein eigenes Passwort",
+    "gameRequiredName": "Dein Benutzername enthält Zeichen, die der Spiel-Client nicht eingeben kann (z. B. ä, Leerzeichen, . oder -). Das Master-Konto behält ihn für Control Panel und Forum, aber wähle unten bitte einen Spielkonto-Namen (Pflicht).",
+    "gameRequiredPassword": "Dein Passwort enthält Zeichen, die das Spiel nicht akzeptiert. Wähle unten bitte ein Spiel-Passwort (Pflicht).",
+    "gameUsernameHintRequired": "Pflicht. Das tippst du im Spiel-Client ein. 4–23 Zeichen: nur A–Z, a–z, 0–9 und _ (keine Leerzeichen, keine anderen Sonderzeichen).",
+    "gamePasswordHintRequired": "Pflicht. 4–23 Zeichen: Buchstaben A–Z, Ziffern und die Zeichen ! \" # $ % & ' ( ) * + , - . / : ; < = > ? @ [ \\ ] ^ _ ` { | } ~ (keine Leerzeichen, keine Umlaute)."
   },
   "setup": {
     "title": "Erster Start",

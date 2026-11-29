@@ -108,7 +108,12 @@
     "resendMail": "Send another e-mail",
     "resendIn": "Send another e-mail in {{seconds}} s",
     "resentMail": "Another e-mail is on its way (check your spam folder, too). The older link and code stop working only when they expire.",
-    "requiredHint": "* required"
+    "requiredHint": "* required",
+    "gameRequiredTitle": "Your game account needs its own name or password",
+    "gameRequiredName": "Your user name has characters the game client cannot type (e.g. ä, spaces, . or -). Your master account keeps it for the control panel and the forum, but please choose a game account name below (required).",
+    "gameRequiredPassword": "Your password has characters the game does not accept. Please choose a game password below (required).",
+    "gameUsernameHintRequired": "Required. What you type in the game client. 4–23 characters: only A–Z, a–z, 0–9 and _ (no spaces, no other symbols).",
+    "gamePasswordHintRequired": "Required. 4–23 characters: letters A–Z, digits and the symbols ! \" # $ % & ' ( ) * + , - . / : ; < = > ? @ [ \\ ] ^ _ ` { | } ~ (no spaces, no ä/ö/ü)."
   },
   "setup": {
     "title": "First start",
