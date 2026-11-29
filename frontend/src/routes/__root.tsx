@@ -89,7 +89,7 @@ const navLink =
   '[&.active]:font-medium [&.active]:text-foreground [&.active]:after:opacity-100'
 
 /** The words of a nav item show on wide screens; below, the icon alone (the tooltip and screen readers keep the words). */
-const navLabel = 'max-[1400px]:sr-only'
+const navLabel = 'max-[1499px]:sr-only'
 
 /** Decorative icon before a nav label (the text names the page). */
 function NavIcon({ icon: Icon }: { icon: LucideIcon }) {
@@ -138,7 +138,7 @@ function Header() {
 
   return (
     <header ref={header} className="material-bar sticky top-0 z-10 [padding-top:env(safe-area-inset-top)]">
-      <nav className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-2 px-4 pt-2 sm:px-6 lg:h-14 lg:flex-nowrap lg:py-0" aria-label="Main">
+      <nav className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-2 px-4 pt-2 sm:px-6 lg:h-14 lg:flex-nowrap lg:py-0" aria-label="Main">
         <RealmChips className="mr-3" />
         <Link to="/" className="mr-3 flex shrink-0 items-center gap-2 font-semibold tracking-tight">
           <img src={logo ?? '/favicon.svg'} alt="" className="size-7 object-contain" />
@@ -296,7 +296,7 @@ function Header() {
           {hasDownloads && !onHome && (
             <Button asChild size="sm" className="ml-1 shadow-sm">
               <Link to="/downloads" aria-label={t('nav.downloads')}>
-                <Download /> <span className="max-[1400px]:sr-only">{t('nav.downloads')}</span>
+                <Download /> <span className="max-[1499px]:sr-only">{t('nav.downloads')}</span>
               </Link>
             </Button>
           )}
