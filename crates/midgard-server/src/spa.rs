@@ -228,6 +228,10 @@ fn respond(name: &str, file: EmbeddedFile, req: &HeaderMap, head: bool) -> Respo
         .header(header::CACHE_CONTROL, cache)
         .header(header::ETAG, &etag)
         .header(header::VARY, "Accept-Encoding");
+    // The launcher preview in Staff → Modules is a sandboxed frame (origin `null`): its font request is cross-origin
+    if name.starts_with("fonts/") {
+        res = res.header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*");
+    }
 
     let not_modified = req
         .get(header::IF_NONE_MATCH)

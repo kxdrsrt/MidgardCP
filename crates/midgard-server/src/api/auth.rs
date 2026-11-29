@@ -1212,6 +1212,20 @@ pub(crate) fn need_verified(auth: &Authed) -> ApiResult<()> {
     }
 }
 
+/// Issuer shown in the authenticator app: the host of the public URL. A port or path makes the issuer invalid, and the
+/// enrolment would come without a QR code.
+fn totp_issuer(public_url: Option<&str>) -> &str {
+    public_url
+        .map(|u| {
+            let host = u
+                .trim_start_matches("https://")
+                .trim_start_matches("http://");
+            host.split(['/', ':']).next().unwrap_or(host)
+        })
+        .filter(|h| !h.is_empty())
+        .unwrap_or("MidgardCP")
+}
+
 /// Starts 2FA enrolment (needs a fresh re-authentication): secret and `otpauth://` URL.
 #[utoipa::path(post, path = "/me/totp/setup", tag = "me", responses((status = OK, body = TotpSetup, description = "Success"), (status = UNAUTHORIZED, body = Problem, content_type = "application/problem+json", description = "Not signed in or wrong credentials"), (status = FORBIDDEN, body = Problem, content_type = "application/problem+json", description = "Not allowed (see `code`)"), (status = CONFLICT, body = Problem, content_type = "application/problem+json", description = "Conflict (see `code`)")))]
 pub async fn totp_setup(State(st): State<AppState>, auth: Authed) -> ApiResult<Json<TotpSetup>> {
@@ -1227,17 +1241,7 @@ pub async fn totp_setup(State(st): State<AppState>, auth: Authed) -> ApiResult<J
         &st.api.key.seal(TOTP_LABEL, &secret),
     )
     .await?;
-    let issuer = st
-        .api
-        .config
-        .server
-        .public_url
-        .as_deref()
-        .map(|u| {
-            u.trim_start_matches("https://")
-                .trim_start_matches("http://")
-        })
-        .unwrap_or("MidgardCP");
+    let issuer = totp_issuer(st.api.config.server.public_url.as_deref());
     Ok(Json(TotpSetup {
         secret: totp::base32(&secret),
         otpauth_url: totp::url(&secret, &auth.account.email, issuer),
@@ -1317,6 +1321,29 @@ pub async fn totp_remove(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn totp_issuer_is_the_bare_host() {
+        assert_eq!(
+            totp_issuer(Some("https://cp.example.org")),
+            "cp.example.org"
+        );
+        assert_eq!(totp_issuer(Some("http://127.0.0.1:8080")), "127.0.0.1");
+        assert_eq!(
+            totp_issuer(Some("https://example.org:8443/cp")),
+            "example.org"
+        );
+        assert_eq!(totp_issuer(None), "MidgardCP");
+        let url = midgard_core::totp::url(
+            &[7u8; 20],
+            "a@b.test",
+            totp_issuer(Some("http://127.0.0.1:8080")),
+        );
+        assert!(
+            url.is_some(),
+            "an issuer from a URL with a port still makes an otpauth URL"
+        );
+    }
 
     #[test]
     fn recovery_codes_have_80_bits_in_a_readable_form() {

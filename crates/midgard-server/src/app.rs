@@ -269,6 +269,8 @@ mod tests {
             timezone: None,
             enabled: true,
             signup_game_account: true,
+            role_groups: Default::default(),
+            groups: Vec::new(),
         };
         let realms = vec![RealmPools::connect_lazy(&realm).unwrap()];
         let key = midgard_core::secret::SecretKey::from_base64(
@@ -413,6 +415,13 @@ mod tests {
         assert_eq!(
             get("/assets/nope.js", &[]).await.unwrap().status(),
             StatusCode::NOT_FOUND
+        );
+        let font = get("/fonts/cinzel.woff2", &[]).await.unwrap();
+        assert_eq!(font.status(), StatusCode::OK);
+        assert_eq!(
+            font.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN],
+            "*",
+            "the sandboxed launcher preview loads this font cross-origin"
         );
         assert_eq!(
             get("/robots.txt", &[]).await.unwrap().status(),

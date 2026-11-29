@@ -70,6 +70,21 @@ function Login() {
     }
   }
 
+  // The password was right but the second factor is missing: end that half-open session to start over (other account, other method).
+  async function cancelMfa() {
+    setBusy(true)
+    setError(null)
+    try {
+      await post('/auth/logout')
+      setCode('')
+      setSession({ authenticated: false, mfa_required: false, must_enroll_2fa: false, csrf_token: null, account: null })
+    } catch (err) {
+      setError(err)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function withPasskey() {
     setBusy(true)
     setError(null)
@@ -148,6 +163,7 @@ function Login() {
               <Field id="code" label={t('auth.code')} value={code} onChange={setCode} autoComplete="one-time-code" inputMode="numeric" />
               <FormError error={error} />
               <Button type="submit" disabled={busy}><Check /> {t('auth.confirm')}</Button>
+              <Button type="button" variant="ghost" disabled={busy} onClick={() => void cancelMfa()}>{t('auth.mfaCancel')}</Button>
             </form>
           </CardContent>
         </Card>

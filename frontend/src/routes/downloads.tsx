@@ -50,6 +50,8 @@ function Downloads() {
     if (os && !slots.has(key)) slots.set(key, d)
     else other.push(d)
   }
+  // left: the installer (or the small client), right: the full client
+  const tiles = (os: Os) => [slots.get(`${os}/installer`) ?? slots.get(`${os}/small`), slots.get(`${os}/full`)]
   return (
     <Page title={t('downloads.title')} wide>
       {q.isPending && <Loading rows={3} />}
@@ -57,19 +59,22 @@ function Downloads() {
       {q.data?.length === 0 && <p className="text-muted-foreground">{t('downloads.none')}</p>}
       {q.data && q.data.length > 0 && (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-8">
-          {PLATFORMS.map(({ os, icon: Icon, label }) => (
+          {/* Platform sections only once at least one download is recognised as for a platform; otherwise they would all say "coming soon" above a file that is simply not named after its system. */}
+          {(slots.size > 0 ? PLATFORMS : []).map(({ os, icon: Icon, label }) => (
             <section key={os} className="grid grid-cols-[minmax(0,1fr)] gap-3" aria-labelledby={`dl-${os}`}>
               <h2 id={`dl-${os}`} className="flex items-center gap-2.5 text-xl font-semibold">
                 <Icon className="size-6 text-muted-foreground" aria-hidden /> {t(label)}
               </h2>
-              <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
-                {/* left: the installer (or the small client), right: the full client */}
-                {(['installer', 'full'] as const).map((v) => {
-                  const d = v === 'installer' ? (slots.get(`${os}/installer`) ?? slots.get(`${os}/small`)) : slots.get(`${os}/full`)
-                  const shown: Variant = d ? variantOf(d) : v
-                  return d ? <Tile key={v} d={d} variant={shown} /> : <SoonTile key={v} variant={v} />
-                })}
-              </div>
+              {tiles(os).every((d) => !d) ? (
+                <SoonRow />
+              ) : (
+                <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
+                  {tiles(os).map((d, i) => {
+                    const v = i === 0 ? 'installer' : 'full'
+                    return d ? <Tile key={v} d={d} variant={variantOf(d)} /> : <SoonTile key={v} variant={v} />
+                  })}
+                </div>
+              )}
             </section>
           ))}
           {other.length > 0 && (
@@ -82,6 +87,17 @@ function Downloads() {
         </div>
       )}
     </Page>
+  )
+}
+
+/** A platform without any download yet: one slim row instead of two empty tiles. */
+function SoonRow() {
+  const { t } = useTranslation()
+  return (
+    <div className="flex items-center gap-3 rounded-xl border border-dashed px-5 py-4 text-muted-foreground">
+      <Hourglass className="size-5 shrink-0" aria-hidden />
+      <p className="font-medium">{t('downloads.soon')}</p>
+    </div>
   )
 }
 

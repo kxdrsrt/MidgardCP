@@ -5,6 +5,7 @@ import { CalendarCheck, Info, CircleUser, Database, Download, Gamepad2, Heart, I
 import type { LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import { Page } from '@/components/form'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,7 +27,17 @@ import { useSession, useSetSession } from '@/lib/session'
 import { useEdgeFade, useScrolledAttr } from '@/lib/use-edge-fade'
 import { type Mode, getMode, setMode, subscribeMode } from '@/theme/theme'
 
-export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({ component: Root })
+export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({ component: Root, notFoundComponent: PageNotFound })
+
+function PageNotFound() {
+  const { t } = useTranslation()
+  return (
+    <Page title={t('errors.pageNotFoundTitle')} narrow>
+      <p className="text-muted-foreground">{t('errors.pageNotFound')}</p>
+      <Link to="/" className="underline-offset-4 hover:underline">{t('nav.dashboard')}</Link>
+    </Page>
+  )
+}
 
 function Root() {
   const { t } = useTranslation()
