@@ -73,12 +73,14 @@ fn first_use(jti: &str, exp: u64) -> bool {
     used.insert(jti.to_owned(), exp).is_none()
 }
 
-/// A stable, forum-safe account name (`bro-` and 12 hex digits of the account id, 16 characters, a-z 0-9 -): the
-/// forum uses it as the user name, the display name travels separately.
+/// A stable, forum-safe account name (`bro-` and 12 hex digits, 16 characters, a-z 0-9 -): the forum uses it as the
+/// user name, the display name travels separately. The digits are the last 48 bits of the account id, the random
+/// part of a UUIDv7 (its first 48 bits are the creation time in milliseconds: guessable, and the same for two
+/// accounts made in the same millisecond).
 pub fn handle(id: Uuid) -> String {
     let b = id.as_bytes();
     let mut s = String::from("bro-");
-    for byte in &b[..6] {
+    for byte in &b[10..] {
         s.push_str(&format!("{byte:02x}"));
     }
     s
@@ -503,7 +505,7 @@ async fn find_by_who(st: &AppState, who: &str) -> Option<accounts::Account> {
             && h.bytes()
                 .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
     }) {
-        accounts::by_id_prefix(&st.pg, hex).await
+        accounts::by_handle_hex(&st.pg, hex).await
     } else {
         Ok(None)
     };
@@ -550,7 +552,7 @@ mod tests {
     #[test]
     fn handle_is_stable_and_forum_safe() {
         let id = Uuid::parse_str("7f3a9c2e-1b4d-4e6f-8a01-23456789abcd").unwrap();
-        assert_eq!(handle(id), "bro-7f3a9c2e1b4d");
+        assert_eq!(handle(id), "bro-23456789abcd");
         assert_eq!(handle(id), handle(id));
         let h = handle(Uuid::new_v4());
         assert_eq!(h.len(), 16);

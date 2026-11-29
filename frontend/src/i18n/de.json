@@ -140,7 +140,7 @@
   "games": {
     "title": "Spielkonten",
     "realm": "Realm",
-    "none": "In diesem Realm hast du noch keine Spielkonten.",
+    "none": "In diesem Realm gibt es noch kein Spielkonto. Wurde bei der Bestätigung deiner E-Mail-Adresse keins angelegt (der Name war inzwischen vergeben), lege unten eins mit einem anderen Namen an.",
     "userid": "Benutzername",
     "sex": "Geschlecht",
     "male": "Männlich",

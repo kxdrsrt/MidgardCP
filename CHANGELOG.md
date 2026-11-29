@@ -38,6 +38,10 @@ changes; they are always listed under **Breaking**.
 
 - `security.unverified_account_days` (default 7, `0` = never): a sign-up whose e-mail address nobody confirmed is deleted after that many days, so a user name or an address cannot be held for ever (hourly job, audit entry `account.purged_unverified`). Accounts with a linked sign-in, a game account, a role or a booking are never touched.
 
+### Breaking
+
+- The sign-in `handle` for other sites (`/sso/userinfo`, `/sso/profile/{who}`, `/sso/avatar/{who}`) is now `bro-` plus the last 12 hex digits of the account id (the random part of the UUIDv7) instead of the first 12 (the creation time in milliseconds, guessable and shared by accounts made in the same millisecond). A site that stored the old handle as the person's id must rewrite it (the forum's `login_providers.identifier` and `users.username`).
+
 ### Fixed
 
 - Narrow screens: pages with a long unbreakable word or a wide row (downloads, Staff → Client assets, Donate, Modules) no longer scroll sideways; a one-column grid now has a minimum track width of 0.
@@ -46,6 +50,7 @@ changes; they are always listed under **Breaking**.
 - The browser tab and history named every page like the server (the app overwrote the server's page title); now "<page heading> – <server>", also after navigating inside the app.
 - A "Skip to content" link is the first thing a keyboard reaches (WCAG 2.4.1).
 - Ten error codes had no translation (`no_mfa_pending`, `totp_not_started`, `reason_invalid`, …) and showed the generic error.
+- The game accounts page says what to do when no game account was made at confirmation (the name was taken meanwhile).
 - docs/09: a paragraph was torn into the middle of another one.
 
 ## [0.1.0] - 2026-11-28

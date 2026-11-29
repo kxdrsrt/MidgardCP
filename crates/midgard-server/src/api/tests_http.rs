@@ -11777,7 +11777,11 @@ async fn sso_provider_signs_people_in_to_the_forum() {
     let handle = u["handle"].as_str().unwrap();
     assert!(handle.starts_with("bro-") && handle.len() == 16, "{handle}");
     let id = u["sub"].as_str().unwrap();
-    assert_eq!(handle[4..], id.replace('-', "")[..12]);
+    assert_eq!(
+        handle[4..],
+        id.replace('-', "")[20..],
+        "the random end of the id, not its time"
+    );
     for auth in ["Bearer nonsense", ""] {
         let h: &[(&str, &str)] = if auth.is_empty() {
             &[]

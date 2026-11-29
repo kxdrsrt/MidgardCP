@@ -140,7 +140,7 @@
   "games": {
     "title": "Game accounts",
     "realm": "Realm",
-    "none": "No game accounts in this realm yet.",
+    "none": "No game accounts in this realm yet. If none was made when you confirmed your e-mail address (the name was taken in the meantime), create one below with another name.",
     "userid": "User name",
     "sex": "Gender",
     "male": "Male",
