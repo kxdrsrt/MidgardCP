@@ -4,7 +4,6 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NewsCarousel } from '@/components/news/news-carousel'
 import { StatusCard } from '@/components/public/status-card'
-import { SocialIcon, socialButtonClass, socialKind } from '@/components/social-icon'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { useDownloads } from '@/lib/content'
@@ -25,7 +24,6 @@ function Home() {
   const news = useNews(undefined, 0, 6).data
   const hasDownloads = (useDownloads().data?.length ?? 0) > 0
   const name = site?.name || 'MidgardCP'
-  const links = site?.links ?? []
   return (
     <div className="mx-auto grid max-w-5xl gap-12">
       <Hero image={site?.hero_url ?? null}>
@@ -43,19 +41,6 @@ function Home() {
             </Button>
           )}
         </div>
-        {links.length > 0 && (
-          <ul className="flex flex-wrap gap-2 pt-1" aria-label={t('home.community')}>
-            {links.map((l) => (
-              <li key={l.url}>
-                <Button asChild variant="outline" size="sm" className={`${socialKind(l.url) ? 'gap-2' : ''} ${socialButtonClass(l.url) || 'bg-background/60 backdrop-blur-sm'}`}>
-                  <a href={l.url} rel="noopener noreferrer nofollow">
-                    <SocialIcon url={l.url} /> {l.label}
-                  </a>
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
       </Hero>
 
       {news && news.items.length > 0 && (

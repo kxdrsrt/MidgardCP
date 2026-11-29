@@ -105,6 +105,8 @@ function Header() {
   useScrolledAttr(header)
   useEdgeFade(links)
   const path = useRouterState({ select: (s) => s.location.pathname })
+  // the home page has its own download button
+  const onHome = path === '/'
   useEffect(() => {
     links.current?.querySelector<HTMLElement>('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [path])
@@ -134,10 +136,11 @@ function Header() {
   return (
     <header ref={header} className="material-bar sticky top-0 z-10 [padding-top:env(safe-area-inset-top)]">
       <nav className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-2 px-4 pt-2 sm:px-6 lg:h-14 lg:flex-nowrap lg:py-0" aria-label="Main">
-        <Link to="/" className="mr-4 flex shrink-0 items-center gap-2 font-semibold tracking-tight">
+        <Link to="/" className="mr-3 flex shrink-0 items-center gap-2 font-semibold tracking-tight">
           <img src={logo ?? '/favicon.svg'} alt="" className="size-7 object-contain" />
           <span>{siteName}</span>
         </Link>
+        <RealmChips className="mr-3" />
         {/* Own row below lg, inline from lg up; scrolls sideways with a fade where more items are. */}
         <div ref={links} className="edge-fade order-last -mx-1 flex basis-full items-center gap-1 overflow-x-auto px-1 text-sm whitespace-nowrap lg:order-none lg:mx-0 lg:min-w-0 lg:flex-1 lg:basis-auto lg:px-0">
           <Link to="/" activeOptions={{ exact: true }} className={navLink}>
@@ -178,14 +181,6 @@ function Header() {
           )}
         </div>
         <div className="ml-auto flex shrink-0 items-center justify-end gap-1 max-lg:flex-wrap">
-          <RealmChips className="mr-1" />
-          {hasDownloads && (
-            <Button asChild size="sm" className="mr-1 shadow-sm">
-              <Link to="/downloads" aria-label={t('nav.downloads')}>
-                <Download /> <span className="max-xl:sr-only">{t('nav.downloads')}</span>
-              </Link>
-            </Button>
-          )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" aria-label={t('nav.language')}>
@@ -301,6 +296,13 @@ function Header() {
                 </Link>
               </Button>
             </>
+          )}
+          {hasDownloads && !onHome && (
+            <Button asChild size="sm" className="ml-1 shadow-sm">
+              <Link to="/downloads" aria-label={t('nav.downloads')}>
+                <Download /> <span className="max-xl:sr-only">{t('nav.downloads')}</span>
+              </Link>
+            </Button>
           )}
         </div>
       </nav>
