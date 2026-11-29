@@ -474,7 +474,7 @@ async fn register_verify_and_create_a_game_account_that_rathena_accepts() {
         c.post("/auth/verify-email", json!({ "token": token }))
             .await
             .0,
-        StatusCode::NO_CONTENT
+        StatusCode::OK
     );
     assert_eq!(
         c.post("/auth/verify-email", json!({ "token": token }))
@@ -539,7 +539,7 @@ async fn register_verify_and_create_a_game_account_that_rathena_accepts() {
             .post("/auth/verify-email", json!({ "token": t }))
             .await
             .0,
-        StatusCode::NO_CONTENT
+        StatusCode::OK
     );
     let pass: String = sqlx::query_scalar("SELECT user_pass FROM login WHERE userid = 'Long_pass'")
         .fetch_one(&env.my)
@@ -564,7 +564,7 @@ async fn register_verify_and_create_a_game_account_that_rathena_accepts() {
             .post("/auth/verify-email", json!({ "token": t }))
             .await
             .0,
-        StatusCode::NO_CONTENT
+        StatusCode::OK
     );
     let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM login WHERE userid = 'Ana_Maria'")
         .fetch_one(&env.my)
@@ -9900,13 +9900,38 @@ async fn a_reserved_id_that_a_hand_made_row_took_falls_back_to_an_ordinary_id() 
         .unwrap();
     assert_eq!(
         c.post("/auth/verify-email", json!({ "token": t })).await.0,
-        StatusCode::NO_CONTENT
+        StatusCode::OK
     );
     let got: u32 = sqlx::query_scalar("SELECT account_id FROM login WHERE userid = 'Clash_user'")
         .fetch_one(&env.my)
         .await
         .unwrap();
     assert_ne!(got, base, "the id was taken by a row made by hand");
+    env.drop().await;
+}
+
+#[tokio::test]
+async fn confirming_the_address_signs_the_person_in() {
+    let Some(env) = Env::new().await else { return };
+    let mut c = env.client();
+    let (s, b) = c.post("/auth/register", json!({ "email": "inn@cp.test", "username": "Signed_in", "password": "inn-password-1" })).await;
+    assert_eq!(s, StatusCode::ACCEPTED, "{b}");
+    let id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM account WHERE email = 'inn@cp.test'")
+        .fetch_one(&env.pg)
+        .await
+        .unwrap();
+    let t = midgard_store::accounts::email_token(&env.pg, id, "verify", 1)
+        .await
+        .unwrap();
+    // Another browser than the one that registered: the link alone is enough.
+    let mut other = env.client();
+    assert_eq!(other.get("/auth/session").await.1["authenticated"], false);
+    let (s, view) = other
+        .post("/auth/verify-email", json!({ "token": t }))
+        .await;
+    assert_eq!(s, StatusCode::OK, "{view}");
+    assert_eq!(view["authenticated"], true);
+    assert_eq!(other.get("/auth/session").await.1["authenticated"], true);
     env.drop().await;
 }
 
@@ -11329,6 +11354,14 @@ async fn forum_sign_up_goes_to_the_registration_and_back_to_the_forum() {
         assert_eq!(s, StatusCode::BAD_REQUEST, "{bad}");
         assert!(loc.is_empty());
     }
+    // The site's own "Forum" link starts the client's sign-in.
+    let (s, loc, _, _) = raw(&env, Method::GET, "/sso/go", "", &[], None).await;
+    assert_eq!(
+        (s, loc.as_str()),
+        (StatusCode::SEE_OTHER, "https://board.test/auth/generic")
+    );
+    let (s, _, _, _) = raw(&env, Method::GET, "/sso/go?client=other", "", &[], None).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
     // The registration opens, the way back waits in a cookie.
     let (s, loc, cookies, _) =
         raw(&env, Method::GET, "/sso/signup?client=forum", "", &[], None).await;
@@ -11692,7 +11725,7 @@ async fn a_game_account_made_by_hand_is_taken_over_with_its_password() {
         .unwrap();
     assert_eq!(
         c.post("/auth/verify-email", json!({ "token": t })).await.0,
-        StatusCode::NO_CONTENT
+        StatusCode::OK
     );
     let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM login WHERE userid = 'Oldtimer'")
         .fetch_one(&env.my)
@@ -11765,7 +11798,7 @@ async fn a_realm_can_skip_the_game_account_at_sign_up() {
             .post("/auth/verify-email", json!({ "token": t }))
             .await
             .0,
-        StatusCode::NO_CONTENT
+        StatusCode::OK
     );
     let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM login WHERE userid = 'Solo_one'")
         .fetch_one(&env.my)

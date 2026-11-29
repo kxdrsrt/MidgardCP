@@ -7057,7 +7057,7 @@
         "tags": [
           "auth"
         ],
-        "summary": "Confirms the e-mail address with the token from the mail.",
+        "summary": "Confirms the e-mail address with the token from the mail and signs the person in (the link proves the mailbox, as\nthe sign-in link does). Accounts with 2FA still need `/auth/totp`.",
         "operationId": "verify_email",
         "requestBody": {
           "content": {
@@ -7070,8 +7070,15 @@
           "required": true
         },
         "responses": {
-          "204": {
-            "description": "Done"
+          "200": {
+            "description": "Confirmed and signed in, or `mfa_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionView"
+                }
+              }
+            }
           },
           "422": {
             "description": "Invalid input (see `code`)",

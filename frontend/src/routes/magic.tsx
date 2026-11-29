@@ -1,6 +1,6 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { WandSparkles } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FormError, Page } from '@/components/form'
 import { Button } from '@/components/ui/button'
@@ -14,7 +14,8 @@ export const Route = createFileRoute('/magic')({ component: Magic })
 
 /**
  * Target of the link in sign-in and sign-up mails (`/magic#token`). The token sits in the fragment, so it never
- * reaches a server log, and it is used only on the click: mail scanners that open links cannot use it up.
+ * reaches a server log, and it is used by this page's script, not by the request: mail scanners that only fetch the
+ * link cannot use it up. The person is signed in at once; the button is for when that did not work.
  */
 function Magic() {
   const { t } = useTranslation()
@@ -41,17 +42,27 @@ function Magic() {
     }
   }
 
+  const started = useRef(false)
+  useEffect(() => {
+    if (token && !started.current) {
+      started.current = true
+      void go()
+    }
+  }, [token]) // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <Page title={t('auth.magicTitle')} narrow>
       <Card>
         <CardContent className="grid gap-4">
           {token ? (
             <>
-              <p className="text-sm text-muted-foreground">{t('auth.magicLead', { site })}</p>
+              <p className="text-sm text-muted-foreground" role="status">{busy ? t('auth.magicBusy', { site }) : t('auth.magicLead', { site })}</p>
               <FormError error={error} />
-              <Button size="lg" onClick={go} disabled={busy} autoFocus>
-                <WandSparkles /> {t('auth.magicButton')}
-              </Button>
+              {error != null && (
+                <Button size="lg" onClick={go} disabled={busy}>
+                  <WandSparkles /> {t('auth.magicButton')}
+                </Button>
+              )}
             </>
           ) : (
             <FormError error={{ code: 'invalid_link' }} />

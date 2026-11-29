@@ -1017,20 +1017,33 @@ pub struct TokenBody {
     token: String,
 }
 
-/// Confirms the e-mail address with the token from the mail.
-#[utoipa::path(post, path = "/auth/verify-email", tag = "auth", request_body = TokenBody, responses((status = NO_CONTENT, description = "Done"), (status = UNPROCESSABLE_ENTITY, body = Problem, content_type = "application/problem+json", description = "Invalid input (see `code`)")))]
+/// Confirms the e-mail address with the token from the mail and signs the person in (the link proves the mailbox, as
+/// the sign-in link does). Accounts with 2FA still need `/auth/totp`.
+#[utoipa::path(post, path = "/auth/verify-email", tag = "auth", request_body = TokenBody, responses((status = OK, body = SessionView, description = "Confirmed and signed in, or `mfa_required`"), (status = UNPROCESSABLE_ENTITY, body = Problem, content_type = "application/problem+json", description = "Invalid input (see `code`)")))]
 pub async fn verify_email(
     State(st): State<AppState>,
     ip: ClientIp,
+    jar: CookieJar,
     Json(b): Json<TokenBody>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<impl IntoResponse> {
     Limits::check(&st.api.limits.auth_ip, ip.key())?;
     let id = accounts::use_email_token(&st.pg, b.token.trim(), "verify")
         .await?
         .ok_or(ApiError::bad("token_invalid"))?;
     accounts::mark_email_verified(&st.pg, id).await?;
     crate::signup::after_verification(&st, id).await;
-    Ok(StatusCode::NO_CONTENT)
+    let account = reload(&st, id).await?;
+    if account.status != "active" {
+        return Err(ApiError::forbidden("account_locked"));
+    }
+    audit_bg(
+        &st,
+        Some(id),
+        "auth.verify_email_login",
+        ip,
+        json!({ "mfa": account.has_totp }),
+    );
+    start_session(&st, jar, &account, !account.has_totp, ip).await
 }
 
 /// Sends the confirmation mail again.

@@ -113,7 +113,8 @@
     "gameRequiredName": "Dein Benutzername enthält Zeichen, die der Spiel-Client nicht eingeben kann (z. B. ä, Leerzeichen, . oder -). Das Master-Konto behält ihn für Control Panel und Forum, aber wähle unten bitte einen Spielkonto-Namen (Pflicht).",
     "gameRequiredPassword": "Dein Passwort enthält Zeichen, die das Spiel nicht akzeptiert. Wähle unten bitte ein Spiel-Passwort (Pflicht).",
     "gameUsernameHintRequired": "Pflicht. Das tippst du im Spiel-Client ein. 4–23 Zeichen: nur A–Z, a–z, 0–9 und _ (keine Leerzeichen, keine anderen Sonderzeichen).",
-    "gamePasswordHintRequired": "Pflicht. 4–23 Zeichen: Buchstaben A–Z, Ziffern und die Zeichen ! \" # $ % & ' ( ) * + , - . / : ; < = > ? @ [ \\ ] ^ _ ` { | } ~ (keine Leerzeichen, keine Umlaute)."
+    "gamePasswordHintRequired": "Pflicht. 4–23 Zeichen: Buchstaben A–Z, Ziffern und die Zeichen ! \" # $ % & ' ( ) * + , - . / : ; < = > ? @ [ \\ ] ^ _ ` { | } ~ (keine Leerzeichen, keine Umlaute).",
+    "magicBusy": "Du wirst bei {{site}} angemeldet …"
   },
   "setup": {
     "title": "Erster Start",

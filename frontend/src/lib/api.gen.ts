@@ -1575,7 +1575,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Confirms the e-mail address with the token from the mail. */
+        /**
+         * Confirms the e-mail address with the token from the mail and signs the person in (the link proves the mailbox, as
+         *     the sign-in link does). Accounts with 2FA still need `/auth/totp`.
+         */
         post: operations["verify_email"];
         delete?: never;
         options?: never;
@@ -11220,12 +11223,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Done */
-            204: {
+            /** @description Confirmed and signed in, or `mfa_required` */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
             };
             /** @description Invalid input (see `code`) */
             422: {

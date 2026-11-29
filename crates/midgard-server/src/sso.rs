@@ -286,6 +286,24 @@ pub async fn signup(
     no_store((jar, Redirect::to("/register")).into_response())
 }
 
+/// `GET /sso/go[?client=<id>]`: the site's "Forum" link for someone who is signed in here: it starts the client's
+/// sign-in (`start_url`), which comes straight back with a code, so the person is signed in there as well without
+/// another login. Without a session the client's sign-in sends the person to `/login` first, as usual.
+pub async fn go(State(st): State<AppState>, Query(q): Query<SignupQuery>) -> Response {
+    let target = st
+        .api
+        .config
+        .sso
+        .clients
+        .iter()
+        .filter(|c| q.client.as_deref().is_none_or(|id| id == c.id))
+        .find_map(|c| c.start_url.clone());
+    match target {
+        Some(url) => no_store(Redirect::to(&url).into_response()),
+        None => page_error(StatusCode::NOT_FOUND, "no_sso_client"),
+    }
+}
+
 /// `GET /me`: after signing in, continue a waiting authorize request; otherwise the normal page of the web app.
 pub async fn me(
     State(st): State<AppState>,
