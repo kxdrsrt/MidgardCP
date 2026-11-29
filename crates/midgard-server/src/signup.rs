@@ -187,6 +187,20 @@ pub async fn prepare(
     if is_reserved(userid) {
         return Err(ApiError::bad("username_reserved"));
     }
+    // Another sign-up that waits for its confirmation holds the name: the game account would go to whoever confirms
+    // first, and the other person would be left without one.
+    for sealed in accounts::pending_signup_secrets(&st.pg).await? {
+        let held = std::str::from_utf8(&sealed)
+            .ok()
+            .and_then(|s| unseal::<GameSecret>(st, SECRET_LABEL, s));
+        if held.is_some_and(|h| h.userid.eq_ignore_ascii_case(userid)) {
+            return Err(ApiError::conflict(if own_name.is_some() {
+                "game_username_taken"
+            } else {
+                "username_taken"
+            }));
+        }
+    }
     // A name that exists as a game account (made before the master account, e.g. by hand) can be taken over by the
     // person who knows its game password: the game account is linked, not made.
     let password = game_password

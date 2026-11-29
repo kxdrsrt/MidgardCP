@@ -114,6 +114,17 @@ pub async fn create_master(
     })
 }
 
+/// The sealed game-account data of sign-ups still waiting for their address to be confirmed (at most 5000, the
+/// hourly purge keeps this short).
+pub async fn pending_signup_secrets(pool: &PgPool) -> Result<Vec<Vec<u8>>, StoreError> {
+    Ok(sqlx::query_scalar(
+        "SELECT signup_secret FROM account WHERE signup_secret IS NOT NULL AND email_verified_at IS NULL \
+         AND status = 'active' LIMIT 5000",
+    )
+    .fetch_all(pool)
+    .await?)
+}
+
 /// Form sign-ups (they have a password, no linked sign-in, game account, role or booking) whose address is still
 /// unconfirmed after `days`: with the avatar file name to remove.
 pub async fn stale_unverified(

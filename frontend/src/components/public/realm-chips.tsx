@@ -19,9 +19,12 @@ const tone: Record<string, string> = {
 export function RealmChips({ className }: { className?: string }) {
   const { t } = useTranslation()
   const f = useFormat()
-  const status = useStatus().data ?? []
+  const query = useStatus()
+  const status = query.data ?? []
   const { realm, realms } = useRealm()
   const siteName = useSiteName()
+  // While the status loads the row keeps its height, so the footer does not grow when the chips arrive.
+  if (query.isPending) return <div className="h-10 w-28 shrink-0" aria-hidden />
   if (status.length === 0) return null
   const switchable = realms.length > 1
   return (

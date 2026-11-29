@@ -39,6 +39,8 @@ changes; they are always listed under **Breaking**.
 
 - `security.unverified_account_days` (default 7, `0` = never): a sign-up whose e-mail address nobody confirmed is deleted after that many days, so a user name or an address cannot be held for ever (hourly job, audit entry `account.purged_unverified`). Accounts with a linked sign-in, a game account, a role or a booking are never touched.
 
+- A game account name that a sign-up still waiting for its confirmation holds is refused for another sign-up (`game_username_taken`/`username_taken`), so the second person no longer ends up silently without a game account.
+
 ### Breaking
 
 - The sign-in `handle` for other sites (`/sso/userinfo`, `/sso/profile/{who}`, `/sso/avatar/{who}`) is now `bro-` plus the last 12 hex digits of the account id (the random part of the UUIDv7) instead of the first 12 (the creation time in milliseconds, guessable and shared by accounts made in the same millisecond). A site that stored the old handle as the person's id must rewrite it (the forum's `login_providers.identifier` and `users.username`).
@@ -46,6 +48,7 @@ changes; they are always listed under **Breaking**.
 ### Fixed
 
 - Narrow screens: pages with a long unbreakable word or a wide row (downloads, Staff → Client assets, Donate, Modules) no longer scroll sideways; a one-column grid now has a minimum track width of 0.
+- The footer no longer grows by a row when the server status arrives (the row keeps its height while loading).
 - A query that the server refused (module off, not found, not signed in) is not retried and shows its message at once.
 - Staff search by game account id finds the web account that the id is linked to before the one whose block it lies in (an ordinary id taken after a collision no longer points at a stranger).
 - The browser tab and history named every page like the server (the app overwrote the server's page title); now "<page heading> – <server>", also after navigating inside the app.

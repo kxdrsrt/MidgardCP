@@ -362,8 +362,19 @@ mod tests {
         let open = listener.local_addr().unwrap().to_string();
         assert!(port_open(&open).await);
         drop(listener);
+        // Tests run in parallel: another one may take the freed port before the check. A fresh port is tried then.
         let t = Instant::now();
-        assert!(!port_open(&open).await);
-        assert!(t.elapsed() < CONNECT_TIMEOUT + Duration::from_secs(1));
+        let mut closed = false;
+        for _ in 0..10 {
+            let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let addr = l.local_addr().unwrap().to_string();
+            drop(l);
+            if !port_open(&addr).await {
+                closed = true;
+                break;
+            }
+        }
+        assert!(closed, "a freed port never read as closed");
+        assert!(t.elapsed() < CONNECT_TIMEOUT * 10 + Duration::from_secs(1));
     }
 }

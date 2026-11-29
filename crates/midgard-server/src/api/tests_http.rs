@@ -10068,6 +10068,32 @@ async fn sign_ups_nobody_confirmed_are_deleted_and_free_their_name() {
 }
 
 #[tokio::test]
+async fn a_game_name_waiting_for_confirmation_is_held_for_its_sign_up() {
+    let Some(env) = Env::new().await else { return };
+    let mut first = env.client();
+    let (s, b) = first.post("/auth/register", json!({ "email": "f1@cp.test", "username": "First one", "password": "first-password-1", "game_username": "Samename", "game_password": "ingame11" })).await;
+    assert_eq!(s, StatusCode::ACCEPTED, "{b}");
+    let mut second = env.client();
+    let (s, b) = second.post("/auth/register", json!({ "email": "f2@cp.test", "username": "Second one", "password": "second-password-1", "game_username": "samename", "game_password": "ingame22" })).await;
+    assert_eq!(
+        (s, b["code"].as_str()),
+        (StatusCode::CONFLICT, Some("game_username_taken")),
+        "the name belongs to the first sign-up until it is purged"
+    );
+    // After the first one is gone the name is free again.
+    sqlx::query(
+        "UPDATE account SET created_at = now() - interval '8 days' WHERE email = 'f1@cp.test'",
+    )
+    .execute(&env.pg)
+    .await
+    .unwrap();
+    assert_eq!(crate::signup::purge_unverified(&env.state).await, 1);
+    let (s, b) = second.post("/auth/register", json!({ "email": "f2@cp.test", "username": "Second one", "password": "second-password-1", "game_username": "samename", "game_password": "ingame22" })).await;
+    assert_eq!(s, StatusCode::ACCEPTED, "{b}");
+    env.drop().await;
+}
+
+#[tokio::test]
 async fn confirming_the_address_signs_the_person_in() {
     let Some(env) = Env::new().await else { return };
     let mut c = env.client();
