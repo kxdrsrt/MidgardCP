@@ -1706,6 +1706,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Sets the profile picture (raw image body, PNG/JPEG/WebP/GIF up to 2 MiB). The browser sends it already cut square. */
+        put: operations["avatar_set"];
+        post?: never;
+        /** Removes the profile picture. */
+        delete: operations["avatar_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/delete": {
         parameters: {
             query?: never;
@@ -2848,6 +2866,8 @@ export interface components {
             status: string;
         };
         AccountView: {
+            /** @description Path of the profile picture (`/media/avatar/<file>`), `null` without one. */
+            avatar_url?: string | null;
             display_name: string;
             email: string;
             email_verified: boolean;
@@ -3230,6 +3250,8 @@ export interface components {
             email: string;
         };
         CompleteBody: {
+            /** @description Profile picture, base64 or `data:` URL; optional. */
+            avatar?: string | null;
             /** @description Needed only if the provider gave no confirmed address. */
             email?: string | null;
             game_password?: string | null;
@@ -4777,6 +4799,8 @@ export interface components {
             balance: number;
         };
         RegisterBody: {
+            /** @description Profile picture, base64 or `data:` URL (PNG, JPEG, WebP or GIF); optional. */
+            avatar?: string | null;
             email: string;
             /** @description Only if the master password does not fit the game's limits (6–23 printable ASCII, no spaces) or should differ. */
             game_password?: string | null;
@@ -11028,7 +11052,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `email_invalid`, `email_disposable`, `username_invalid`, `username_reserved`, `sex_invalid`, `game_username_required`, `game_username_invalid`, `game_username_taken`, `game_password_required`, `game_password_invalid` or a password policy code */
+            /** @description `email_invalid`, `email_disposable`, `username_invalid`, `username_reserved`, `sex_invalid`, `game_username_required`, `game_username_invalid`, `game_username_taken`, `game_password_required`, `game_password_invalid`, `image_invalid` or a password policy code */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -11456,6 +11480,85 @@ export interface operations {
             };
             /** @description `already_claimed` (come back when `next_day_at` is reached) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    avatar_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The image file */
+        requestBody: {
+            content: {
+                "image/*": number[];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description More than 2 MiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `image_invalid` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    avatar_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -99,8 +99,10 @@ pub async fn delete_me(
         return Err(ApiError::bad("confirm_required"));
     }
     let id = auth.account.id;
+    let picture = auth.account.avatar.clone();
     match privacy::delete(&st.pg, id).await? {
         Deleted::Done(former) => {
+            super::avatar::remove(&st, picture.as_deref()).await;
             accounts::audit(
                 &st.pg,
                 Some(id),

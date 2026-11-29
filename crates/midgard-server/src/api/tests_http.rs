@@ -9621,6 +9621,167 @@ async fn unconfirmed_accounts_cannot_keep_a_way_in_after_the_owner_claims_them()
     env.drop().await;
 }
 
+#[tokio::test]
+async fn the_profile_picture_is_set_served_and_removed() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path().display().to_string().replace('\\', "/");
+    let Some(env) = Env::with_toml(&format!("data_dir = \"{data}\""), "").await else {
+        return;
+    };
+    let anna = env
+        .signup("anna@cp.test", "Anna", "anna password 1", true)
+        .await;
+    let csrf = anna.csrf.clone().unwrap();
+    let mut png = Vec::new();
+    image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(
+        600,
+        300,
+        image::Rgb([180, 40, 20]),
+    ))
+    .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+    .unwrap();
+    let send = |method: Method, bytes: Vec<u8>, ctype: &str| {
+        let mut req = Request::builder()
+            .method(method)
+            .uri("/api/v1/me/avatar")
+            .header(
+                header::COOKIE,
+                format!("midgard_session={}", anna.cookie.clone().unwrap()),
+            )
+            .header("x-csrf-token", &csrf)
+            .header("origin", "http://cp.test")
+            .header(header::CONTENT_TYPE, ctype)
+            .body(Body::from(bytes))
+            .unwrap();
+        req.extensions_mut().insert(ConnectInfo(SocketAddr::new(
+            anna.ip.parse().unwrap(),
+            40000,
+        )));
+        env.app.clone().oneshot(req)
+    };
+    let fetch = |path: &str| {
+        let mut req = Request::builder()
+            .uri(path.to_string())
+            .body(Body::empty())
+            .unwrap();
+        req.extensions_mut().insert(ConnectInfo(SocketAddr::new(
+            "10.9.9.9".parse().unwrap(),
+            40000,
+        )));
+        let app = env.app.clone();
+        async move {
+            let res = app.oneshot(req).await.unwrap();
+            let status = res.status();
+            let ct = res
+                .headers()
+                .get(header::CONTENT_TYPE)
+                .map(|v| v.to_str().unwrap().to_string())
+                .unwrap_or_default();
+            (
+                status,
+                ct,
+                res.into_body().collect().await.unwrap().to_bytes().to_vec(),
+            )
+        }
+    };
+    let body = |res: axum::response::Response| async move {
+        serde_json::from_slice::<Value>(&res.into_body().collect().await.unwrap().to_bytes())
+            .unwrap()
+    };
+    assert_eq!(
+        send(
+            Method::PUT,
+            b"<svg onload=alert(1)/>".to_vec(),
+            "image/svg+xml"
+        )
+        .await
+        .unwrap()
+        .status(),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    assert_eq!(
+        send(Method::PUT, vec![0; 3 * 1024 * 1024], "image/png")
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::PAYLOAD_TOO_LARGE
+    );
+    let res = send(Method::PUT, png, "image/png").await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let b = body(res).await;
+    let url = b["account"]["avatar_url"].as_str().unwrap().to_string();
+    assert!(
+        url.starts_with("/media/avatar/") && url.ends_with(".jpg"),
+        "{url}"
+    );
+
+    let (s, ctype, bytes) = fetch(&url).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(ctype, "image/jpeg");
+    let img = image::load_from_memory(&bytes).unwrap();
+    assert_eq!(
+        (img.width(), img.height()),
+        (256, 256),
+        "cut square and scaled"
+    );
+
+    // the forum fetches it by the account id
+    let id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM account WHERE email = 'anna@cp.test'")
+        .fetch_one(&env.pg)
+        .await
+        .unwrap();
+    assert_eq!(fetch(&format!("/sso/avatar/{id}")).await.0, StatusCode::OK);
+
+    let b = body(
+        send(Method::DELETE, Vec::new(), "application/json")
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert!(b["account"]["avatar_url"].is_null(), "{b}");
+    assert_eq!(
+        fetch(&url).await.0,
+        StatusCode::NOT_FOUND,
+        "the file is gone"
+    );
+    assert_eq!(
+        fetch(&format!("/sso/avatar/{id}")).await.0,
+        StatusCode::NOT_FOUND
+    );
+
+    // a picture can come with the sign-up form
+    let data = {
+        use base64::Engine as _;
+        let mut p = Vec::new();
+        image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(
+            64,
+            64,
+            image::Rgb([10, 90, 200]),
+        ))
+        .write_to(&mut std::io::Cursor::new(&mut p), image::ImageFormat::Png)
+        .unwrap();
+        format!(
+            "data:image/png;base64,{}",
+            base64::engine::general_purpose::STANDARD.encode(p)
+        )
+    };
+    let mut c = env.client();
+    let (s, b) = c.post("/auth/register", json!({ "email": "pic@cp.test", "username": "Pic_user", "password": "pic-password-123", "game_password": "ingame88", "avatar": "not an image" })).await;
+    assert_eq!(
+        (s, b["code"].as_str()),
+        (StatusCode::UNPROCESSABLE_ENTITY, Some("image_invalid"))
+    );
+    let (s, b) = c.post("/auth/register", json!({ "email": "pic@cp.test", "username": "Pic_user", "password": "pic-password-123", "game_password": "ingame88", "avatar": data })).await;
+    assert_eq!(s, StatusCode::ACCEPTED, "{b}");
+    let file: Option<String> =
+        sqlx::query_scalar("SELECT avatar FROM account WHERE email = 'pic@cp.test'")
+            .fetch_one(&env.pg)
+            .await
+            .unwrap();
+    assert!(file.is_some_and(|f| f.ends_with(".jpg")));
+    env.drop().await;
+}
+
 async fn put_preferences(c: &mut Client, body: Value) -> (StatusCode, Value) {
     let csrf = c.csrf.clone().unwrap();
     let origin = c.origin.clone();

@@ -9,6 +9,7 @@ pub mod api_keys;
 pub mod asset_upload;
 pub mod attendance;
 pub mod auth;
+pub mod avatar;
 pub mod characters;
 pub mod content;
 pub mod database;
@@ -605,6 +606,7 @@ fn routes() -> utoipa_axum::router::OpenApiRouter<AppState> {
         .routes(routes!(auth::reset_confirm))
         .routes(routes!(auth::change_password))
         .routes(routes!(auth::set_preferences))
+        .routes(routes!(avatar::set, avatar::delete))
         .routes(routes!(auth::end_other_sessions))
         .routes(routes!(auth::totp_setup))
         .routes(routes!(auth::totp_confirm))

@@ -142,6 +142,32 @@ pub struct V {
     v: Option<u64>,
 }
 
+/// A profile picture: the random file name changes with every upload, so it can be cached for good.
+async fn avatar_file(st: &AppState, file: &str) -> Response {
+    let Some(bytes) = crate::api::avatar::read(st, file).await else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let mut res = Body::from(bytes).into_response();
+    let h = res.headers_mut();
+    h.insert(
+        header::CONTENT_TYPE,
+        crate::api::avatar::content_type(file)
+            .parse()
+            .expect("static"),
+    );
+    h.insert(
+        header::CACHE_CONTROL,
+        "public, max-age=31536000, immutable"
+            .parse()
+            .expect("static"),
+    );
+    h.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        "nosniff".parse().expect("static"),
+    );
+    res
+}
+
 pub async fn serve(
     State(st): State<AppState>,
     Path((kind, file)): Path<(String, String)>,
@@ -150,6 +176,9 @@ pub async fn serve(
 ) -> Response {
     if kind == "site" {
         return site_file(&st, &file).await;
+    }
+    if kind == "avatar" {
+        return avatar_file(&st, &file).await;
     }
     let id = file.strip_suffix(".webp").unwrap_or("");
     let valid = match kind.as_str() {

@@ -28,7 +28,9 @@
     "seasons": "Saisons",
     "shop": "Shop",
     "donate": "Spenden",
-    "dashboard": "Dashboard"
+    "dashboard": "Dashboard",
+    "groupAccount": "Mein Konto",
+    "groupStaff": "Verwaltung"
   },
   "home": {
     "title": "Willkommen bei {{name}}",
@@ -258,7 +260,7 @@
     "site_text_too_long": "Name bis 60, Untertitel bis 200, Text bis 20 000 Zeichen.",
     "site_link_invalid": "Jeder Link braucht eine Beschriftung und muss mit https://, http:// oder / beginnen. Höchstens 8 Links.",
     "site_highlight_invalid": "Jedes Highlight braucht einen Titel (bis 60 Zeichen); Text bis 300. Höchstens 6.",
-    "image_invalid": "Kein PNG-, JPEG-, WebP- oder GIF-Bild.",
+    "image_invalid": "Dieses Bild können wir nicht verwenden (PNG, JPEG, WebP oder GIF).",
     "too_large": "Die Datei ist größer als 8 MiB.",
     "log_table_missing": "Diese Log-Tabelle gibt es nicht (Logging in conf/log_athena.conf aus?).",
     "log_query_slow": "Die Suche hat zu lange gedauert. Grenze sie ein (z. B. mit einer Charakter-ID).",
@@ -1848,5 +1850,14 @@
       "7": "vorn rechts"
     },
     "poseFailed": "Diese Ansicht ließ sich nicht zeichnen."
+  },
+  "avatar": {
+    "title": "Profilbild",
+    "choose": "Bild auswählen",
+    "change": "Bild ändern",
+    "remove": "Entfernen",
+    "hint": "Wird hier und im Forum angezeigt. Quadratisch passt am besten.",
+    "failed": "Diese Datei lässt sich nicht als Bild lesen.",
+    "optional": "Profilbild (optional)"
   }
 }

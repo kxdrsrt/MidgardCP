@@ -437,11 +437,45 @@ pub async fn userinfo(State(st): State<AppState>, headers: HeaderMap) -> Respons
                 "email": a.email,
                 "email_verified": true,
                 "locale": a.locale,
+                // absolute: the forum fetches it
+                "picture": a.avatar.as_deref().map(|f| format!("{}{}", st.api.public_url().trim_end_matches('/'), crate::api::avatar::path(f))),
             }))
             .into_response(),
         ),
         _ => unauthorized(),
     }
+}
+
+/// `GET /sso/avatar/{sub}`: the profile picture of an account, for sites that sign in with it (the forum takes it
+/// over). `404` without a picture. Public: the picture is shown in the forum anyway, and `sub` is not guessable.
+pub async fn avatar(
+    State(st): State<AppState>,
+    axum::extract::Path(sub): axum::extract::Path<Uuid>,
+) -> Response {
+    let file = match accounts::by_id(&st.pg, sub).await {
+        Ok(Some(a)) if a.status == "active" => a.avatar,
+        _ => None,
+    };
+    let Some(file) = file else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let Some(bytes) = crate::api::avatar::read(&st, &file).await else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let mut res = axum::body::Body::from(bytes).into_response();
+    let h = res.headers_mut();
+    h.insert(
+        header::CONTENT_TYPE,
+        crate::api::avatar::content_type(&file)
+            .parse()
+            .expect("static"),
+    );
+    h.insert(header::CACHE_CONTROL, "no-cache".parse().expect("static"));
+    // the forum compares this to see whether the picture changed
+    if let Ok(v) = file.parse() {
+        h.insert("x-avatar", v);
+    }
+    res
 }
 
 #[cfg(test)]

@@ -28,12 +28,14 @@ pub struct Account {
     pub has_totp: bool,
     /// Has at least one role (staff must use 2FA).
     pub is_staff: bool,
+    /// File name of the profile picture (`assets/avatar/<name>`), if there is one.
+    pub avatar: Option<String>,
 }
 
 const ACCOUNT_COLS: &str = "a.id, a.email::text AS email, a.email_verified_at IS NOT NULL AS email_verified, \
     a.password_hash, a.display_name, a.username::text AS username, a.locale, a.preferred_realm, a.is_admin, a.status, a.auth_epoch, \
     EXISTS (SELECT 1 FROM account_totp t WHERE t.account_id = a.id AND t.confirmed_at IS NOT NULL) AS has_totp, \
-    EXISTS (SELECT 1 FROM account_role r WHERE r.account_id = a.id) AS is_staff";
+    EXISTS (SELECT 1 FROM account_role r WHERE r.account_id = a.id) AS is_staff, a.avatar";
 
 pub async fn by_email(pool: &PgPool, email: &str) -> Result<Option<Account>, StoreError> {
     let sql = format!("SELECT {ACCOUNT_COLS} FROM account a WHERE a.email = $1");
@@ -108,6 +110,23 @@ pub async fn create_master(
     } else {
         CreateMaster::EmailTaken
     })
+}
+
+/// Sets (or, with `None`, removes) the profile picture; returns the file name it replaces.
+pub async fn set_avatar(
+    pool: &PgPool,
+    id: Uuid,
+    file: Option<&str>,
+) -> Result<Option<String>, StoreError> {
+    Ok(sqlx::query_scalar(
+        "WITH old AS (SELECT avatar FROM account WHERE id = $1 FOR UPDATE) \
+         UPDATE account SET avatar = $2 FROM old WHERE account.id = $1 RETURNING old.avatar",
+    )
+    .bind(id)
+    .bind(file)
+    .fetch_optional(pool)
+    .await?
+    .flatten())
 }
 
 /// Takes the sealed game-account data of an account (once); `None` if there is none.

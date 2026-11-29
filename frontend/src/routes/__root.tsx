@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { Link, Outlet, createRootRouteWithContext, useNavigate, useRouterState } from '@tanstack/react-router'
 import { useEffect, useRef, useSyncExternalStore } from 'react'
-import { CalendarCheck, CircleUser, Database, Download, Gamepad2, Heart, Inbox, Languages, LayoutDashboard, LifeBuoy, LogIn, LogOut, Medal, Moon, Shield, ShieldCheck, ShoppingBag, Store, Sun, Trophy, User, UserPlus, Users, Vote } from 'lucide-react'
+import { CalendarCheck, CircleUser, Database, Download, Gamepad2, Heart, Inbox, Languages, LayoutDashboard, LifeBuoy, LogIn, LogOut, Medal, Moon, Shield, ShieldCheck, ShoppingBag, Store, Sun, Trophy,  UserPlus, Users, Vote } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -18,6 +18,7 @@ import {
 import { post } from '@/lib/api'
 import { chooseLanguage } from '@/i18n'
 import { SocialIcon, socialButtonClass } from '@/components/social-icon'
+import { UserAvatar } from '@/components/user-avatar'
 import { RealmChips } from '@/components/public/realm-chips'
 import { useDownloads, usePages } from '@/lib/content'
 import { useSite, useSiteName } from '@/lib/site'
@@ -219,7 +220,7 @@ function Header() {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="sm" className="gap-2">
-                  <User />
+                  <UserAvatar url={session?.account?.avatar_url} name={session?.account?.display_name} className="size-6" />
                   <span className="max-w-32 truncate">{session?.account?.display_name}</span>
                 </Button>
               </DropdownMenuTrigger>

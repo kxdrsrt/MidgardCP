@@ -1,6 +1,7 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { Gamepad2, Shield } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { AvatarPicker } from '@/components/avatar-picker'
 import { Page } from '@/components/form'
 import { PrivacyCard } from '@/components/privacy-card'
 import { Badge } from '@/components/ui/badge'
@@ -9,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useState } from 'react'
 import { FormError } from '@/components/form'
 import { Label } from '@/components/ui/label'
-import { api } from '@/lib/api'
+import { api, del, upload } from '@/lib/api'
 import { selectRealm, useRealm } from '@/lib/realm'
 import { type SessionView, useSession, useSetSession } from '@/lib/session'
 
@@ -45,9 +46,50 @@ function Me() {
           </div>
         </CardContent>
       </Card>
+      <ProfilePicture />
       <PreferredRealm />
       <PrivacyCard />
     </Page>
+  )
+}
+
+/** The profile picture of the master account: the forum shows the same one. */
+function ProfilePicture() {
+  const { t } = useTranslation()
+  const account = useSession().data?.account
+  const setSession = useSetSession()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  if (!account) return null
+
+  async function run(job: () => Promise<SessionView>) {
+    setBusy(true)
+    setError(null)
+    try {
+      setSession(await job())
+    } catch (e) {
+      setError(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t('avatar.title')}</CardTitle>
+      </CardHeader>
+      <CardContent className="grid gap-3">
+        <AvatarPicker
+          preview={account.avatar_url ?? null}
+          name={account.display_name}
+          busy={busy}
+          onPick={(b) => run(() => upload<SessionView>('/me/avatar', b, 'PUT'))}
+          onRemove={() => run(() => del<SessionView>('/me/avatar'))}
+        />
+        <FormError error={error} />
+      </CardContent>
+    </Card>
   )
 }
 

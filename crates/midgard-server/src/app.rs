@@ -29,6 +29,7 @@ pub fn router(state: AppState) -> Router {
         .route("/sso/token", axum::routing::post(crate::sso::token))
         .route("/sso/userinfo", get(crate::sso::userinfo))
         .route("/sso/signup", get(crate::sso::signup))
+        .route("/sso/avatar/{sub}", get(crate::sso::avatar))
         .route("/me", get(crate::sso::me))
         .route("/oauth/{provider}/start", get(crate::oauth::start))
         .route(

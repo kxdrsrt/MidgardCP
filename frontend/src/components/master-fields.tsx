@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { AvatarPicker } from '@/components/avatar-picker'
 import { Field } from '@/components/form'
+import { blobToDataUrl } from '@/lib/avatar-image'
 
 /** The game client takes `A-Z a-z 0-9 _` (4–23) as name and printable ASCII without spaces (6–23) as password. */
 const GAME_NAME = /^[A-Za-z0-9_]{4,23}$/
@@ -11,6 +13,7 @@ export function useMasterFields(initialName = '') {
   const [username, setUsername] = useState(initialName)
   const [password, setPassword] = useState('')
   const [separate, setSeparate] = useState(false)
+  const [avatar, setAvatar] = useState<string | null>(null)
   const [gameUsername, setGameUsername] = useState('')
   const [gamePassword, setGamePassword] = useState('')
   // The master name or password may be fine for the site but not for the game: then the game part is a must.
@@ -23,6 +26,8 @@ export function useMasterFields(initialName = '') {
     setUsername,
     password,
     setPassword,
+    avatar,
+    setAvatar,
     mustSeparate,
     showGame,
     separate,
@@ -35,6 +40,7 @@ export function useMasterFields(initialName = '') {
     body: () => ({
       username: username.trim(),
       password,
+      ...(avatar ? { avatar } : {}),
       ...(showGame && gameUsername.trim() ? { game_username: gameUsername.trim() } : {}),
       ...(showGame && gamePassword ? { game_password: gamePassword } : {}),
     }),
@@ -47,6 +53,13 @@ export function MasterFields({ state: m }: { state: MasterFieldsState }) {
   const { t } = useTranslation()
   return (
     <>
+      <AvatarPicker
+        preview={m.avatar}
+        name={m.username}
+        hint={t('avatar.hint')}
+        onPick={async (b) => m.setAvatar(await blobToDataUrl(b))}
+        onRemove={() => m.setAvatar(null)}
+      />
       <Field
         id="username"
         label={t('auth.username')}

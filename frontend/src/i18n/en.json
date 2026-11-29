@@ -28,7 +28,9 @@
     "seasons": "Seasons",
     "shop": "Shop",
     "donate": "Donate",
-    "dashboard": "Dashboard"
+    "dashboard": "Dashboard",
+    "groupAccount": "My account",
+    "groupStaff": "Administration"
   },
   "home": {
     "title": "Welcome to {{name}}",
@@ -258,7 +260,7 @@
     "site_text_too_long": "Name up to 60, tagline up to 200, about text up to 20,000 characters.",
     "site_link_invalid": "Each link needs a label and must start with https://, http:// or /. At most 8 links.",
     "site_highlight_invalid": "Each highlight needs a title (up to 60 characters); text up to 300. At most 6.",
-    "image_invalid": "Not a PNG, JPEG, WebP or GIF image.",
+    "image_invalid": "This is not a picture we can use (PNG, JPEG, WebP or GIF).",
     "too_large": "The file is larger than 8 MiB.",
     "log_table_missing": "This log table does not exist (logging off in conf/log_athena.conf?).",
     "log_query_slow": "The search took too long. Narrow it down (e.g. a character id).",
@@ -1848,5 +1850,14 @@
       "7": "front right"
     },
     "poseFailed": "This view could not be drawn."
+  },
+  "avatar": {
+    "title": "Profile picture",
+    "choose": "Choose a picture",
+    "change": "Change picture",
+    "remove": "Remove",
+    "hint": "Shown here and in the forum. Square works best.",
+    "failed": "This file could not be read as a picture.",
+    "optional": "Profile picture (optional)"
   }
 }

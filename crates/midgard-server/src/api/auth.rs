@@ -54,9 +54,11 @@ struct AccountView {
     locale: String,
     /// Realm id the pages show first (`null`: the first realm); set with `PUT /me/preferences`.
     preferred_realm: Option<String>,
+    /// Path of the profile picture (`/media/avatar/<file>`), `null` without one.
+    avatar_url: Option<String>,
 }
 
-fn view(st: &AppState, a: Option<(&Account, bool, &str)>) -> SessionView {
+pub(crate) fn view(st: &AppState, a: Option<(&Account, bool, &str)>) -> SessionView {
     match a {
         None => SessionView {
             authenticated: false,
@@ -84,6 +86,7 @@ fn view(st: &AppState, a: Option<(&Account, bool, &str)>) -> SessionView {
                 has_password: a.password_hash.is_some(),
                 locale: a.locale.clone(),
                 preferred_realm: a.preferred_realm.clone(),
+                avatar_url: a.avatar.as_deref().map(super::avatar::path),
             }),
         },
     }
@@ -284,13 +287,16 @@ pub struct RegisterBody {
     /// Only if the master password does not fit the game's limits (6–23 printable ASCII, no spaces) or should differ.
     #[serde(default)]
     game_password: Option<String>,
+    /// Profile picture, base64 or `data:` URL (PNG, JPEG, WebP or GIF); optional.
+    #[serde(default)]
+    avatar: Option<String>,
     locale: Option<String>,
 }
 
 /// Same answer whether the address is new or taken (no account probing): 202 and a mail. A new account gets a
 /// confirmation link (the game accounts follow once it is used), an existing one a note with a link to the password
 /// reset. A taken user name or an address of a throw-away mail service is refused.
-#[utoipa::path(post, path = "/auth/register", tag = "auth", request_body = RegisterBody, responses((status = ACCEPTED, body = CheckMail, description = "Accepted"), (status = FORBIDDEN, body = Problem, content_type = "application/problem+json", description = "`registration_closed`"), (status = CONFLICT, body = Problem, content_type = "application/problem+json", description = "`username_taken`"), (status = UNPROCESSABLE_ENTITY, body = Problem, content_type = "application/problem+json", description = "`email_invalid`, `email_disposable`, `username_invalid`, `username_reserved`, `sex_invalid`, `game_username_required`, `game_username_invalid`, `game_username_taken`, `game_password_required`, `game_password_invalid` or a password policy code"), (status = TOO_MANY_REQUESTS, body = Problem, content_type = "application/problem+json", description = "Rate limit")))]
+#[utoipa::path(post, path = "/auth/register", tag = "auth", request_body = RegisterBody, responses((status = ACCEPTED, body = CheckMail, description = "Accepted"), (status = FORBIDDEN, body = Problem, content_type = "application/problem+json", description = "`registration_closed`"), (status = CONFLICT, body = Problem, content_type = "application/problem+json", description = "`username_taken`"), (status = UNPROCESSABLE_ENTITY, body = Problem, content_type = "application/problem+json", description = "`email_invalid`, `email_disposable`, `username_invalid`, `username_reserved`, `sex_invalid`, `game_username_required`, `game_username_invalid`, `game_username_taken`, `game_password_required`, `game_password_invalid`, `image_invalid` or a password policy code"), (status = TOO_MANY_REQUESTS, body = Problem, content_type = "application/problem+json", description = "Rate limit")))]
 pub async fn register(
     State(st): State<AppState>,
     ip: ClientIp,
@@ -313,12 +319,16 @@ pub async fn register(
         b.sex.as_deref(),
     )
     .await?;
+    let picture = super::avatar::prepare(b.avatar.as_deref())?;
     let loc = locale(b.locale.as_deref());
     let hash = password::hash(&b.password);
     match accounts::create_master(&st.pg, &email, &name, &hash, loc, secret.as_deref(), false)
         .await?
     {
         accounts::CreateMaster::Created(id) => {
+            if let Some(p) = picture {
+                let _ = super::avatar::save(&st, id, p).await;
+            }
             let account = reload(&st, id).await?;
             send_verification(&st, &account).await?;
             audit_bg(&st, Some(id), "account.registered", ip, json!({}));

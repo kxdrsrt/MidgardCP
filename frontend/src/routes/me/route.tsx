@@ -1,6 +1,7 @@
 import { Navigate, Outlet, createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { AccountNav } from '@/components/account-nav'
 import { Notice } from '@/components/form'
 import { Button } from '@/components/ui/button'
 import { post } from '@/lib/api'
@@ -15,7 +16,9 @@ function MeLayout() {
   if (isPending) return <p className="text-center text-muted-foreground">{t('common.loading')}</p>
   if (!data?.authenticated) return <Navigate to="/login" />
   return (
-    <div className="mx-auto grid max-w-4xl gap-6">
+    <div className="mx-auto grid max-w-6xl gap-6 md:grid-cols-[13.5rem_minmax(0,1fr)] md:gap-8">
+      <AccountNav />
+      <div className="grid min-w-0 content-start gap-6">
       {!data.account?.email_verified && (
         <Notice>
           {t('auth.verifyBanner')}{' '}
@@ -30,6 +33,7 @@ function MeLayout() {
       )}
       {data.must_enroll_2fa && <Notice>{t('me.enroll2fa')}</Notice>}
       <Outlet />
+      </div>
     </div>
   )
 }

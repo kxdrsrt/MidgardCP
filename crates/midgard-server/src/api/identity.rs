@@ -172,6 +172,9 @@ pub struct CompleteBody {
     game_username: Option<String>,
     #[serde(default)]
     game_password: Option<String>,
+    /// Profile picture, base64 or `data:` URL; optional.
+    #[serde(default)]
+    avatar: Option<String>,
     #[serde(default)]
     locale: Option<String>,
 }
@@ -210,6 +213,7 @@ pub async fn complete(
         b.sex.as_deref(),
     )
     .await?;
+    let picture = super::avatar::prepare(b.avatar.as_deref())?;
     let loc = locale(b.locale.as_deref());
     let hash = midgard_core::password::hash(&b.password);
     let jar = jar.remove(oauth::removal(PENDING_COOKIE, "/"));
@@ -234,6 +238,9 @@ pub async fn complete(
         .ok_or_else(|| ApiError::conflict("account_exists"))?;
         if let Some(sealed) = secret.as_deref() {
             crate::signup::provision(&st, id, &name, email, sealed).await;
+        }
+        if let Some(p) = picture {
+            let _ = super::avatar::save(&st, id, p).await;
         }
         super::auth::audit_bg(
             &st,
