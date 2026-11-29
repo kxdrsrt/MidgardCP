@@ -9792,6 +9792,59 @@ async fn the_profile_picture_is_set_served_and_removed() {
     env.drop().await;
 }
 
+#[tokio::test]
+async fn every_page_has_its_own_link_preview_that_the_owner_can_change() {
+    let Some(env) = Env::new().await else { return };
+    let fetch = |path: &str| {
+        let mut req = Request::builder()
+            .uri(path.to_string())
+            .body(Body::empty())
+            .unwrap();
+        req.extensions_mut().insert(ConnectInfo(SocketAddr::new(
+            "10.9.9.9".parse().unwrap(),
+            40000,
+        )));
+        let app = env.app.clone();
+        async move {
+            let res = app.oneshot(req).await.unwrap();
+            let status = res.status();
+            let body = res.into_body().collect().await.unwrap().to_bytes();
+            (status, String::from_utf8_lossy(&body).to_string())
+        }
+    };
+    let (s, home) = fetch("/").await;
+    if s == StatusCode::SERVICE_UNAVAILABLE {
+        env.drop().await;
+        return; // no built frontend
+    }
+    assert!(home.contains(r#"og:title" content="MidgardCP""#), "{home}");
+    let (_, info) = fetch("/info").await;
+    assert!(
+        info.contains(r#"og:title" content="MidgardCP – Server Info""#),
+        "{info}"
+    );
+    assert!(info.contains(r#"og:site_name" content="MidgardCP""#));
+    assert!(
+        info.contains(r#"og:url" content="http://cp.test/info""#),
+        "{info}"
+    );
+    sqlx::query("INSERT INTO site_setting (key, value) VALUES ('site', $1)")
+        .bind(json!({ "name": "Example RO", "previews": { "/downloads": { "title": "Get the game", "description": "Client and patcher." } } }))
+        .execute(&env.pg)
+        .await
+        .unwrap();
+    let (_, dl) = fetch("/downloads").await;
+    assert!(dl.contains(r#"og:title" content="Get the game""#), "{dl}");
+    assert!(dl.contains(r#"og:description" content="Client and patcher.""#));
+    let (_, online) = fetch("/online").await;
+    assert!(
+        online.contains(r#"og:title" content="Example RO – Who&#39;s Online""#)
+            || online.contains("Example RO – Who's Online"),
+        "{online}"
+    );
+    env.drop().await;
+}
+
 async fn put_preferences(c: &mut Client, body: Value) -> (StatusCode, Value) {
     let csrf = c.csrf.clone().unwrap();
     let origin = c.origin.clone();

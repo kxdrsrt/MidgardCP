@@ -409,7 +409,8 @@
     "password_mismatch": "The two passwords do not match.",
     "game_username_required": "Your user name does not fit the game (4–23 characters, only A–Z, a–z, 0–9 and _, no spaces). Enter a game account name below.",
     "game_username_invalid": "Game account name: 4–23 characters, only A–Z, a–z, 0–9 and _ (no spaces, no other symbols).",
-    "game_username_taken": "This game account name is taken, or the game password does not match. Please check it or choose another name."
+    "game_username_taken": "This game account name is taken, or the game password does not match. Please check it or choose another name.",
+    "site_preview_invalid": "Unknown page for a link preview, or a text is too long."
   },
   "status": {
     "title": "Server status",
@@ -764,7 +765,11 @@
     "mode": {
       "renewal": "Renewal",
       "pre-renewal": "Pre-Renewal"
-    }
+    },
+    "previews": "Link previews",
+    "previewsHint": "What Discord, Telegram and others show when someone shares a link to one of these pages. Empty fields keep the grey default.",
+    "previewTitle": "Title",
+    "previewText": "Text"
   },
   "profile": {
     "title": "Visibility",

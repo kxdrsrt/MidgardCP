@@ -54,6 +54,8 @@ pub async fn serve(
 
 /// The site's identity for the page head: link previews (Discord, Telegram, …) read these tags, not the app.
 struct Head {
+    /// The server's name (`og:site_name`); the title can name the page, too.
+    site_name: String,
     title: String,
     description: String,
     url: String,
@@ -76,11 +78,39 @@ async fn head_meta(st: &crate::app::AppState, path: &str) -> Head {
     } else {
         site.name.trim().to_string()
     };
-    let description = if site.tagline.trim().is_empty() {
+    let mut description = if site.tagline.trim().is_empty() {
         format!("{title}: server status, rankings, news, downloads and your account.")
     } else {
         site.tagline.trim().to_string()
     };
+    let site_name = title.clone();
+    // Own preview of a page: the owner's text, else the built-in one ("<server> – <page>"). Everything else keeps the
+    // server's name and tagline.
+    let key = path.trim_end_matches('/');
+    let mut title = title;
+    if let Some((_, name, text)) = crate::api::site::PREVIEW_PAGES
+        .iter()
+        .find(|(p, _, _)| *p == key)
+    {
+        title = format!("{site_name} – {name}");
+        description = (*text).to_string();
+        if let Some(own) = site.previews.get(key) {
+            if !own.title().is_empty() {
+                title = own.title().to_string();
+            }
+            if !own.description().is_empty() {
+                description = own.description().to_string();
+            }
+        }
+    } else if let Some(slug) = key.strip_prefix("/p/")
+        && let Ok(Some(page_title)) =
+            sqlx::query_scalar::<_, String>("SELECT title FROM page WHERE slug = $1 AND published")
+                .bind(slug)
+                .fetch_optional(&st.pg)
+                .await
+    {
+        title = format!("{site_name} – {page_title}");
+    }
     let image = st
         .api
         .config
@@ -90,6 +120,7 @@ async fn head_meta(st: &crate::app::AppState, path: &str) -> Head {
         .or_else(|| site.hero_url.as_deref().map(abs))
         .or_else(|| site.logo_url.as_deref().map(abs));
     Head {
+        site_name,
         title,
         description,
         url: format!("{base}{path}"),
@@ -108,12 +139,13 @@ fn esc(s: &str) -> String {
 /// Replaces the static `<title>` by the title and the Open Graph / Twitter tags.
 fn with_head(html: &str, h: &Head) -> String {
     let title = esc(&h.title);
+    let site = esc(&h.site_name);
     let desc = esc(&h.description);
     let url = esc(&h.url);
     let mut tags = format!(
         "<title>{title}</title>\n    <meta name=\"description\" content=\"{desc}\" />\n    \
          <meta property=\"og:type\" content=\"website\" />\n    \
-         <meta property=\"og:site_name\" content=\"{title}\" />\n    \
+         <meta property=\"og:site_name\" content=\"{site}\" />\n    \
          <meta property=\"og:title\" content=\"{title}\" />\n    \
          <meta property=\"og:description\" content=\"{desc}\" />\n    \
          <meta property=\"og:url\" content=\"{url}\" />"
@@ -291,6 +323,7 @@ mod tests {
     #[test]
     fn head_gets_title_and_link_preview_tags() {
         let h = Head {
+            site_name: "Burning \"RO\"".into(),
             title: "Burning \"RO\"".into(),
             description: "One <web> account".into(),
             url: "https://cp.test/online".into(),

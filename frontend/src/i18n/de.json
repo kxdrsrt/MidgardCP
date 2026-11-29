@@ -409,7 +409,8 @@
     "password_mismatch": "Die beiden Passwörter sind nicht gleich.",
     "game_username_required": "Dein Benutzername passt nicht zum Spiel (4–23 Zeichen, nur A–Z, a–z, 0–9 und _, keine Leerzeichen). Gib unten einen Spielkonto-Namen ein.",
     "game_username_invalid": "Spielkonto-Name: 4–23 Zeichen, nur A–Z, a–z, 0–9 und _ (keine Leerzeichen, keine anderen Sonderzeichen).",
-    "game_username_taken": "Dieser Spielkonto-Name ist vergeben, oder das Spiel-Passwort passt nicht. Bitte prüfe es oder wähle einen anderen Namen."
+    "game_username_taken": "Dieser Spielkonto-Name ist vergeben, oder das Spiel-Passwort passt nicht. Bitte prüfe es oder wähle einen anderen Namen.",
+    "site_preview_invalid": "Unbekannte Seite für eine Link-Vorschau, oder ein Text ist zu lang."
   },
   "status": {
     "title": "Serverstatus",
@@ -764,7 +765,11 @@
     "mode": {
       "renewal": "Renewal",
       "pre-renewal": "Pre-Renewal"
-    }
+    },
+    "previews": "Link-Vorschauen",
+    "previewsHint": "Das zeigen Discord, Telegram und andere, wenn jemand einen Link zu einer dieser Seiten teilt. Leere Felder behalten den grauen Standard.",
+    "previewTitle": "Titel",
+    "previewText": "Text"
   },
   "profile": {
     "title": "Sichtbarkeit",

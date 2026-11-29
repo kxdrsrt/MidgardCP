@@ -36,6 +36,64 @@ pub struct Highlight {
     text: String,
 }
 
+/// The pages that get their own link preview (Discord, Telegram, … read the page head): path, name, description.
+pub const PREVIEW_PAGES: &[(&str, &str, &str)] = &[
+    (
+        "/info",
+        "Server Info",
+        "Rates, commands, special maps and prices of both servers, side by side.",
+    ),
+    (
+        "/online",
+        "Who's Online",
+        "Who is playing right now, server by server.",
+    ),
+    (
+        "/rankings",
+        "Rankings & WoE",
+        "Rankings and War of Emperium of every server.",
+    ),
+    ("/market", "Market", "What the player shops sell right now."),
+    (
+        "/database",
+        "DB",
+        "Items, monsters and maps of the servers.",
+    ),
+    (
+        "/downloads",
+        "Download",
+        "Download the game client and the patcher.",
+    ),
+    ("/news", "News", "News, patch notes and events."),
+    ("/seasons", "Seasons", "Seasons and their results."),
+    ("/shop", "Shop", "The web shop."),
+    ("/donate", "Donate", "Support the server."),
+    ("/login", "Sign in", "Sign in to your master account."),
+    (
+        "/register",
+        "Create a master account",
+        "One account for the game, the forum and the control panel.",
+    ),
+];
+
+/// What a page's link preview says instead of the defaults (empty = default).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema)]
+pub struct Preview {
+    #[serde(default)]
+    title: String,
+    #[serde(default)]
+    description: String,
+}
+
+/// The defaults the preview texts start from (shown as placeholders in the settings).
+#[derive(Serialize, Deserialize, ToSchema)]
+pub struct PreviewDefault {
+    path: String,
+    /// The page's name; the preview title is "<server name> – <name>".
+    name: String,
+    description: String,
+}
+
 /// Stored document (Postgres `site_setting`, key `site`).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -48,6 +106,8 @@ struct Stored {
     highlights: Vec<Highlight>,
     /// File under `<data_dir>/assets/site/`.
     hero: Option<String>,
+    /// Link preview texts by page path (see [`PREVIEW_PAGES`]).
+    previews: std::collections::BTreeMap<String, Preview>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -99,6 +159,12 @@ pub struct SiteBody {
     about: String,
     links: Vec<SiteLink>,
     highlights: Vec<Highlight>,
+    /// Link preview texts by page path; leave out what should stay at the default.
+    #[serde(default)]
+    previews: std::collections::BTreeMap<String, Preview>,
+    /// Filled in when reading: the pages that have a preview and their defaults.
+    #[serde(default)]
+    preview_defaults: Vec<PreviewDefault>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -130,6 +196,17 @@ pub struct PageMeta {
     pub tagline: String,
     pub hero_url: Option<String>,
     pub logo_url: Option<String>,
+    /// Link preview texts by page path.
+    pub previews: std::collections::BTreeMap<String, Preview>,
+}
+
+impl Preview {
+    pub fn title(&self) -> &str {
+        self.title.trim()
+    }
+    pub fn description(&self) -> &str {
+        self.description.trim()
+    }
 }
 
 pub async fn page_meta(st: &AppState) -> PageMeta {
@@ -139,6 +216,7 @@ pub async fn page_meta(st: &AppState) -> PageMeta {
         tagline: doc.tagline,
         hero_url: doc.hero.as_deref().map(hero_url),
         logo_url: super::theme::logo_url(st).await,
+        previews: doc.previews,
     }
 }
 
@@ -202,6 +280,15 @@ pub async fn settings(State(st): State<AppState>, s: Staff) -> ApiResult<Json<Si
         about: doc.about_md,
         links: doc.links,
         highlights: doc.highlights,
+        previews: doc.previews,
+        preview_defaults: PREVIEW_PAGES
+            .iter()
+            .map(|(path, name, description)| PreviewDefault {
+                path: (*path).into(),
+                name: (*name).into(),
+                description: (*description).into(),
+            })
+            .collect(),
     }))
 }
 
@@ -218,7 +305,7 @@ fn safe_link(url: &str) -> bool {
     responses((status = NO_CONTENT, description = "Saved"),
         (status = UNAUTHORIZED, body = Problem, content_type = ERR, description = "Not signed in"),
         (status = FORBIDDEN, body = Problem, content_type = ERR, description = "Missing permission"),
-        (status = UNPROCESSABLE_ENTITY, body = Problem, content_type = ERR, description = "A field is too long, too many entries, or a link is not http(s)")))]
+        (status = UNPROCESSABLE_ENTITY, body = Problem, content_type = ERR, description = "A field is too long, too many entries, a link is not http(s), or a preview is for an unknown page (`site_preview_invalid`)")))]
 pub async fn save_settings(
     State(st): State<AppState>,
     ip: ClientIp,
@@ -244,7 +331,28 @@ pub async fn save_settings(
     {
         return Err(ApiError::bad("site_highlight_invalid"));
     }
+    if b.previews.iter().any(|(path, p)| {
+        !PREVIEW_PAGES.iter().any(|(known, _, _)| known == path)
+            || !len(&p.title, 80)
+            || !len(&p.description, 300)
+    }) {
+        return Err(ApiError::bad("site_preview_invalid"));
+    }
     let mut doc = stored(&st).await?;
+    doc.previews = b
+        .previews
+        .into_iter()
+        .map(|(k, p)| {
+            (
+                k,
+                Preview {
+                    title: p.title.trim().to_string(),
+                    description: p.description.trim().to_string(),
+                },
+            )
+        })
+        .filter(|(_, p)| !p.title.is_empty() || !p.description.is_empty())
+        .collect();
     doc.name = b.name.trim().to_string();
     doc.tagline = b.tagline.trim().to_string();
     doc.about_html = render(&b.about);

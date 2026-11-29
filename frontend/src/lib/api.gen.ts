@@ -4559,8 +4559,20 @@ export interface components {
             name: string;
             radius: string;
         };
+        /** @description What a page's link preview says instead of the defaults (empty = default). */
+        Preview: {
+            description?: string;
+            title?: string;
+        };
         PreviewBody: {
             markdown: string;
+        };
+        /** @description The defaults the preview texts start from (shown as placeholders in the settings). */
+        PreviewDefault: {
+            description: string;
+            /** @description The page's name; the preview title is "<server name> – <name>". */
+            name: string;
+            path: string;
         };
         PreviewView: {
             html: string;
@@ -5003,6 +5015,12 @@ export interface components {
             highlights: components["schemas"]["Highlight"][];
             links: components["schemas"]["SiteLink"][];
             name: string;
+            /** @description Filled in when reading: the pages that have a preview and their defaults. */
+            preview_defaults?: components["schemas"]["PreviewDefault"][];
+            /** @description Link preview texts by page path; leave out what should stay at the default. */
+            previews?: {
+                [key: string]: components["schemas"]["Preview"];
+            };
             tagline: string;
         };
         SiteLink: {
@@ -9506,7 +9524,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description A field is too long, too many entries, or a link is not http(s) */
+            /** @description A field is too long, too many entries, a link is not http(s), or a preview is for an unknown page (`site_preview_invalid`) */
             422: {
                 headers: {
                     [name: string]: unknown;

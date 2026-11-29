@@ -117,6 +117,25 @@ function Form({ initial }: { initial: Body }) {
           )}
         </CardContent>
       </Card>
+      <Card>
+        <CardHeader><CardTitle className="text-base">{t('site.previews')}</CardTitle></CardHeader>
+        <CardContent className="grid gap-4">
+          <p className="text-xs text-muted-foreground">{t('site.previewsHint')}</p>
+          {(b.preview_defaults ?? []).map((d) => {
+            const own = b.previews?.[d.path] ?? { title: '', description: '' }
+            const edit = (p: Partial<typeof own>) => set({ previews: { ...b.previews, [d.path]: { ...own, ...p } } })
+            return (
+              <div key={d.path} className="grid gap-2 rounded-md border p-3">
+                <p className="text-sm font-medium">
+                  {d.name} <span className="font-mono text-xs text-muted-foreground">{d.path}</span>
+                </p>
+                <Input aria-label={t('site.previewTitle')} value={own.title} maxLength={80} placeholder={`${b.name || 'MidgardCP'} – ${d.name}`} onChange={(e) => edit({ title: e.target.value })} />
+                <Input aria-label={t('site.previewText')} value={own.description} maxLength={300} placeholder={d.description} onChange={(e) => edit({ description: e.target.value })} />
+              </div>
+            )
+          })}
+        </CardContent>
+      </Card>
       {msg && <Notice>{msg}</Notice>}
       <FormError error={error} />
       <Button className="justify-self-start" onClick={save}>

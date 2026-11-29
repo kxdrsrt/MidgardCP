@@ -5165,7 +5165,7 @@
             }
           },
           "422": {
-            "description": "A field is too long, too many entries, or a link is not http(s)",
+            "description": "A field is too long, too many entries, a link is not http(s), or a preview is for an unknown page (`site_preview_invalid`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17063,6 +17063,18 @@
         },
         "additionalProperties": false
       },
+      "Preview": {
+        "type": "object",
+        "description": "What a page's link preview says instead of the defaults (empty = default).",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
       "PreviewBody": {
         "type": "object",
         "required": [
@@ -17070,6 +17082,27 @@
         ],
         "properties": {
           "markdown": {
+            "type": "string"
+          }
+        }
+      },
+      "PreviewDefault": {
+        "type": "object",
+        "description": "The defaults the preview texts start from (shown as placeholders in the settings).",
+        "required": [
+          "path",
+          "name",
+          "description"
+        ],
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "The page's name; the preview title is \"<server name> – <name>\"."
+          },
+          "path": {
             "type": "string"
           }
         }
@@ -18441,6 +18474,23 @@
           },
           "name": {
             "type": "string"
+          },
+          "preview_defaults": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PreviewDefault"
+            },
+            "description": "Filled in when reading: the pages that have a preview and their defaults."
+          },
+          "previews": {
+            "type": "object",
+            "description": "Link preview texts by page path; leave out what should stay at the default.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Preview"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
           },
           "tagline": {
             "type": "string"
