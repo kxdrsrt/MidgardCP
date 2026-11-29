@@ -243,6 +243,7 @@
   /* Server info: tables use the full width of their card */
   .info-section table { display: table; width: 100%; font-size: 0.85rem; }
   .info-section :is(th, td) { vertical-align: top; }
+  .info-section td:first-child, .info-section th:first-child { min-width: 7.5rem; }
   .info-section tbody tr:nth-child(even) { background: color-mix(in oklab, var(--bg-surface-raised) 45%, transparent); }
 
   /* Placeholders appear only if loading takes longer than a blink, so fast loads don't flash. */
