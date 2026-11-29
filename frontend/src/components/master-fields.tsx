@@ -49,10 +49,12 @@ export function useMasterFields(initialName = '') {
 
 export type MasterFieldsState = ReturnType<typeof useMasterFields>
 
-export function MasterFields({ state: m }: { state: MasterFieldsState }) {
+/** The optional profile picture; the forms show it first. */
+export function AvatarField({ state: m }: { state: MasterFieldsState }) {
   const { t } = useTranslation()
   return (
-    <>
+    <div className="grid gap-2">
+      <p className="text-sm font-medium">{t('avatar.optional')}</p>
       <AvatarPicker
         preview={m.avatar}
         name={m.username}
@@ -60,8 +62,17 @@ export function MasterFields({ state: m }: { state: MasterFieldsState }) {
         onPick={async (b) => m.setAvatar(await blobToDataUrl(b))}
         onRemove={() => m.setAvatar(null)}
       />
+    </div>
+  )
+}
+
+export function MasterFields({ state: m }: { state: MasterFieldsState }) {
+  const { t } = useTranslation()
+  return (
+    <>
       <Field
         id="username"
+        star
         label={t('auth.username')}
         value={m.username}
         onChange={m.setUsername}
@@ -70,6 +81,7 @@ export function MasterFields({ state: m }: { state: MasterFieldsState }) {
       />
       <Field
         id="password"
+        star
         label={t('auth.password')}
         type="password"
         value={m.password}

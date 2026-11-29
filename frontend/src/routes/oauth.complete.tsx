@@ -4,7 +4,7 @@ import { LogIn, MailCheck, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Field, FormError, Notice, Page } from '@/components/form'
-import { MasterFields, useMasterFields } from '@/components/master-fields'
+import { AvatarField, MasterFields, useMasterFields } from '@/components/master-fields'
 import { ProviderIcon } from '@/components/provider-buttons'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -110,10 +110,12 @@ function Complete() {
                 <ProviderIcon provider={pending.data?.provider ?? ''} className="mt-0.5 size-5 shrink-0" />
                 <p className="text-sm text-muted-foreground">{t(needsEmail ? 'auth.completeLead' : 'auth.completeLeadKnown', { provider, email: pending.data?.email ?? '' })}</p>
               </div>
+              <AvatarField state={master} />
               {needsEmail && (
-                <Field id="email" label={t('auth.email')} type="email" value={email} onChange={setEmail} autoComplete="email" />
+                <Field id="email" star label={t('auth.email')} type="email" value={email} onChange={setEmail} autoComplete="email" />
               )}
               <MasterFields state={master} />
+              <p className="text-xs text-muted-foreground">{t('auth.requiredHint')}</p>
               <FormError error={error} />
               <Button type="submit" disabled={busy}><UserPlus /> {t('auth.registerButton')}</Button>
             </form>

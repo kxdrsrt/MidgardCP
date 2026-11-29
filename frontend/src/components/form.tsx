@@ -14,11 +14,20 @@ export function Field(props: {
   autoComplete?: string
   hint?: ReactNode
   required?: boolean
+  /** Marks the label with a star (what must be filled in). */
+  star?: boolean
   inputMode?: 'numeric' | 'text' | 'email'
 }) {
   return (
     <div className="grid gap-1.5">
-      <Label htmlFor={props.id}>{props.label}</Label>
+      <Label htmlFor={props.id}>
+        {props.label}
+        {props.star && (
+          <span className="text-destructive" aria-hidden="true">
+            {' '}*
+          </span>
+        )}
+      </Label>
       <Input
         id={props.id}
         type={props.type ?? 'text'}

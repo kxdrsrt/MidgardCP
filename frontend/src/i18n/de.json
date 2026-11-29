@@ -61,7 +61,7 @@
     "mfaHint": "Gib den 6-stelligen Code aus deiner Authenticator-App oder einen Wiederherstellungscode ein.",
     "code": "Code",
     "confirm": "Bestätigen",
-    "passwordHint": "Mindestens 4 Zeichen. Länger ist sicherer.",
+    "passwordHint": "Mindestens 4 Zeichen. Alles erlaubt: Buchstaben, Ziffern, Leerzeichen und Zeichen wie ! ? # $ % & * + - _ . @ und mehr.",
     "resetTitle": "Passwort zurücksetzen",
     "resetHint": "Wenn ein Konto existiert, schicken wir einen Link an die Adresse.",
     "resetSend": "Link senden",
@@ -96,7 +96,7 @@
     "completeSent": "Wir haben eine Mail an {{email}} geschickt. Öffne den Link darin, um abzuschließen – oder gib hier ihren Code ein. Beides gilt 15 Minuten.",
     "passwordRepeat": "Passwort wiederholen",
     "username": "Benutzername",
-    "usernameHint": "Dein Login- und Forumsname. 3–30 Zeichen: Buchstaben (auch ä, é, ñ …), Ziffern, einzelne Leerzeichen und . _ -",
+    "usernameHint": "Dein Login- und Forumsname. 3–30 Zeichen: Buchstaben (auch ä, é, ñ …), Ziffern, Leerzeichen und . _ -",
     "gamePassword": "Spiel-Passwort",
     "gamePasswordHint": "4–23 Zeichen: Buchstaben A–Z, Ziffern und die Zeichen ! \" # $ % & ' ( ) * + , - . / : ; < = > ? @ [ \\ ] ^ _ ` { | } ~ (keine Leerzeichen, keine Umlaute). Leer lassen, um dein Passwort zu nutzen.",
     "masterExplain": "Ein Master-Konto: Mit deinem Benutzernamen meldest du dich hier und im Forum an, und deine Spielkonten werden angelegt, sobald deine E-Mail-Adresse bestätigt ist. Passt Name oder Passwort nicht zum Spiel, gib dem Spiel eigene.",
@@ -107,7 +107,8 @@
     "separateGame": "Anderen Namen oder anderes Passwort fürs Spiel verwenden",
     "resendMail": "Weitere E-Mail senden",
     "resendIn": "Weitere E-Mail in {{seconds}} s",
-    "resentMail": "Eine weitere E-Mail ist unterwegs (schau auch im Spam-Ordner nach). Der ältere Link und Code gelten weiter, bis sie ablaufen."
+    "resentMail": "Eine weitere E-Mail ist unterwegs (schau auch im Spam-Ordner nach). Der ältere Link und Code gelten weiter, bis sie ablaufen.",
+    "requiredHint": "* Pflichtfeld"
   },
   "setup": {
     "title": "Erster Start",

@@ -61,7 +61,7 @@
     "mfaHint": "Enter the 6-digit code from your authenticator app or one of your recovery codes.",
     "code": "Code",
     "confirm": "Confirm",
-    "passwordHint": "At least 4 characters. Longer is safer.",
+    "passwordHint": "At least 4 characters. Anything goes: letters, digits, spaces and symbols like ! ? # $ % & * + - _ . @ and more.",
     "resetTitle": "Reset password",
     "resetHint": "We send a link to your address if an account exists.",
     "resetSend": "Send link",
@@ -96,7 +96,7 @@
     "completeSent": "We sent a mail to {{email}}. Open the link in it to finish – or enter its code here. Both work for 15 minutes.",
     "passwordRepeat": "Repeat password",
     "username": "User name",
-    "usernameHint": "Your login and forum name. 3–30 characters: letters (also ä, é, ñ …), digits, single spaces and . _ -",
+    "usernameHint": "Your login and forum name. 3–30 characters: letters (also ä, é, ñ …), digits, spaces and . _ -",
     "gamePassword": "Game password",
     "gamePasswordHint": "4–23 characters: letters A–Z, digits and the symbols ! \" # $ % & ' ( ) * + , - . / : ; < = > ? @ [ \\ ] ^ _ ` { | } ~ (no spaces, no ä/ö/ü). Leave empty to use your password.",
     "masterExplain": "One master account: you sign in here and in the forum with your user name, and your game accounts are created as soon as your e-mail address is confirmed. If the name or password does not fit the game, give the game its own.",
@@ -107,7 +107,8 @@
     "separateGame": "Use a different name or password for the game",
     "resendMail": "Send another e-mail",
     "resendIn": "Send another e-mail in {{seconds}} s",
-    "resentMail": "Another e-mail is on its way (check your spam folder, too). The older link and code stop working only when they expire."
+    "resentMail": "Another e-mail is on its way (check your spam folder, too). The older link and code stop working only when they expire.",
+    "requiredHint": "* required"
   },
   "setup": {
     "title": "First start",

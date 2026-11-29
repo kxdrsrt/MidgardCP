@@ -3,7 +3,7 @@ import { UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Field, FormError, Notice, Page } from '@/components/form'
-import { MasterFields, useMasterFields } from '@/components/master-fields'
+import { AvatarField, MasterFields, useMasterFields } from '@/components/master-fields'
 import { OrDivider, ProviderButtons } from '@/components/provider-buttons'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -58,8 +58,10 @@ function Register() {
               </>
             )}
             <form onSubmit={(e) => void submit(e)} className="grid gap-4">
-              <Field id="email" label={t('auth.email')} type="email" value={email} onChange={setEmail} autoComplete="email" />
+              <AvatarField state={master} />
+              <Field id="email" star label={t('auth.email')} type="email" value={email} onChange={setEmail} autoComplete="email" />
               <MasterFields state={master} />
+              <p className="text-xs text-muted-foreground">{t('auth.requiredHint')}</p>
               <FormError error={error} />
               <Button type="submit" disabled={busy}>
                 <UserPlus /> {t('auth.registerButton')}
