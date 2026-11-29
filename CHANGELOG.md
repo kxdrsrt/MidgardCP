@@ -41,6 +41,8 @@ changes; they are always listed under **Breaking**.
 
 - A game account name that a sign-up still waiting for its confirmation holds is refused for another sign-up (`game_username_taken`/`username_taken`), so the second person no longer ends up silently without a game account.
 
+- Downloads page: when a platform has an installer, it is the one big tile and says that the full or the small client is chosen at the first start; offline packages and the like are a slim "Alternative" row below it instead of a second tile.
+
 ### Breaking
 
 - The sign-in `handle` for other sites (`/sso/userinfo`, `/sso/profile/{who}`, `/sso/avatar/{who}`) is now `bro-` plus the last 12 hex digits of the account id (the random part of the UUIDv7) instead of the first 12 (the creation time in milliseconds, guessable and shared by accounts made in the same millisecond). A site that stored the old handle as the person's id must rewrite it (the forum's `login_providers.identifier` and `users.username`).

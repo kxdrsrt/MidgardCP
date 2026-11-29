@@ -759,7 +759,13 @@
     "sizeMib": "Size (MiB)",
     "note": "Note",
     "add": "Add download",
-    "delete": "Delete download"
+    "delete": "Delete download",
+    "choiceTitle": "At the first start of the installer you choose:",
+    "choiceFull": "Full client",
+    "choiceFullText": "everything included, nothing to add.",
+    "choiceSmall": "Small client",
+    "choiceSmallText": "a smaller download without the optional extras.",
+    "alternative": "Alternative"
   },
   "pages": {
     "title": "Pages",

@@ -759,7 +759,13 @@
     "sizeMib": "Größe (MiB)",
     "note": "Hinweis",
     "add": "Download hinzufügen",
-    "delete": "Download löschen"
+    "delete": "Download löschen",
+    "choiceTitle": "Beim ersten Start des Installers wählst du:",
+    "choiceFull": "Vollständiger Client",
+    "choiceFullText": "alles dabei, nichts nachzuladen.",
+    "choiceSmall": "Kleiner Client",
+    "choiceSmallText": "kleinerer Download ohne die optionalen Extras.",
+    "alternative": "Alternative"
   },
   "pages": {
     "title": "Seiten",

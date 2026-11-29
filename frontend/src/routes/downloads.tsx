@@ -67,6 +67,13 @@ function Downloads() {
               </h2>
               {tiles(os).every((d) => !d) ? (
                 <SoonRow />
+              ) : slots.has(`${os}/installer`) ? (
+                // One path for everyone: the installer (it brings the patcher) and asks full or small client itself.
+                // Offline packages and the like are only a slim alternative below it.
+                <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+                  <Tile d={slots.get(`${os}/installer`)!} variant="installer" choice />
+                  {[slots.get(`${os}/small`), slots.get(`${os}/full`)].flatMap((d) => (d ? [<AlternativeRow key={d.id} d={d} />] : []))}
+                </div>
               ) : (
                 <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
                   {tiles(os).map((d, i) => {
@@ -101,6 +108,27 @@ function SoonRow() {
   )
 }
 
+/** A further file next to the installer (an offline package): one slim row, not a tile of its own. */
+function AlternativeRow({ d }: { d: View }) {
+  const { t } = useTranslation()
+  const bytes = useBytes()
+  const external = /^https?:\/\//.test(d.url)
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border px-5 py-3 text-sm">
+      <div className="min-w-0 flex-1">
+        <p className="font-medium">{t('downloads.alternative')}: {d.title}</p>
+        {d.note && <p className="text-muted-foreground">{d.note}</p>}
+      </div>
+      {d.size_bytes != null && <span className="font-semibold tabular-nums">{bytes(d.size_bytes)}</span>}
+      <Button asChild variant="outline">
+        <a href={d.url} {...(external ? { rel: 'noopener noreferrer nofollow' } : {})} download={external ? undefined : ''}>
+          <Download /> {t('downloads.get')}
+        </a>
+      </Button>
+    </div>
+  )
+}
+
 function SoonTile({ variant }: { variant: Variant }) {
   const { t } = useTranslation()
   return (
@@ -112,7 +140,7 @@ function SoonTile({ variant }: { variant: Variant }) {
   )
 }
 
-function Tile({ d, variant }: { d: View; variant: Variant }) {
+function Tile({ d, variant, choice }: { d: View; variant: Variant; choice?: boolean }) {
   const { t } = useTranslation()
   const bytes = useBytes()
   const [copied, setCopied] = useState(false)
@@ -129,6 +157,15 @@ function Tile({ d, variant }: { d: View; variant: Variant }) {
           {d.size_bytes != null && <span className="text-2xl font-semibold tabular-nums">{bytes(d.size_bytes)}</span>}
         </div>
         {d.note && <p className="text-sm text-muted-foreground">{d.note}</p>}
+        {choice && (
+          <div className="grid gap-1.5 rounded-lg bg-muted/50 px-4 py-3 text-sm">
+            <p className="font-medium">{t('downloads.choiceTitle')}</p>
+            <ul className="grid gap-1 text-muted-foreground sm:grid-cols-2">
+              <li><span className="font-medium text-foreground">{t('downloads.choiceFull')}</span> – {t('downloads.choiceFullText')}</li>
+              <li><span className="font-medium text-foreground">{t('downloads.choiceSmall')}</span> – {t('downloads.choiceSmallText')}</li>
+            </ul>
+          </div>
+        )}
         {d.sha256 && (
           <div className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
             <span className="shrink-0">SHA-256</span>
