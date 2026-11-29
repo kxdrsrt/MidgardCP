@@ -701,6 +701,7 @@
     "none": "Nothing to download yet.",
     "get": "Download",
     "copy": "Copy checksum",
+    "macSoon": "macOS: coming soon",
     "copied": "Copied",
     "new": "New download",
     "titlePlaceholder": "Full client",
