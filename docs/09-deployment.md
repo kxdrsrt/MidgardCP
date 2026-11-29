@@ -233,7 +233,7 @@ redirect_uris = ["https://board.example.org/auth/generic"]   # exakt, https (htt
 secret_env = "SSO_FORUM_SECRET"                # oder secret_file; mind. 32 Zeichen zufällig
 ```
 
-Endpunkte (außerhalb von `/api/v1`): `GET /sso/authorize`, `POST /sso/token` (Client-ID/Secret per Basic oder Formular), `GET /sso/userinfo`.
+Endpunkte (außerhalb von `/api/v1`): `GET /sso/authorize`, `POST /sso/token` (Client-ID/Secret per Basic oder Formular), `GET /sso/userinfo` (u. a. `name` und `picture`, das Profilbild als absolute URL), `GET /sso/profile/{handle oder id}` (JSON mit `name`, `avatar`, `avatar_url`, öffentlich) und `GET /sso/avatar/{handle oder id}` (das Bild). Eine Seite, die das Profil später abgleichen will (Anzeigename, Profilbild), fragt `/sso/profile/<handle>` ab; `avatar` ändert sich mit jedem neuen Bild.
 `userinfo` liefert `sub` (Konto-ID), `handle` (stabil, `bro-` + 12 Hex-Zeichen, forumtauglicher Benutzername), `name` (Anzeigename), `email`,
 `email_verified`, `locale`. Wer nicht angemeldet ist, wird zu `/login` geschickt; die Anfrage wartet 15 Minuten in einem versiegelten Cookie und
 wird fortgesetzt, sobald `/me` erreicht ist (auch nach Magic-Link oder 2FA). Codes gelten 60 s und einmal, Access-Tokens 10 min; nichts wird
