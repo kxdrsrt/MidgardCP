@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { Link, Outlet, createRootRouteWithContext, useNavigate, useRouterState } from '@tanstack/react-router'
 import { useEffect, useRef, useSyncExternalStore } from 'react'
-import { CalendarCheck, Info, CircleUser, Database, Download, Gamepad2, Heart, Inbox, Languages, LayoutDashboard, LifeBuoy, LogIn, LogOut, Medal, Moon, Shield, ShieldCheck, ShoppingBag, Store, Sun, Trophy,  UserPlus, Users, Vote } from 'lucide-react'
+import { CalendarCheck, Info, CircleUser, Database, Download, Gamepad2, Heart, Inbox, Languages, LayoutDashboard, LifeBuoy, LogIn, LogOut, Medal, Moon, Shield, ShieldCheck, ShoppingBag, Store, Sun, Trophy, Users, Vote } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -88,6 +88,9 @@ const navLink =
   'after:absolute after:inset-x-2.5 after:bottom-1 after:h-0.5 after:rounded-full after:bg-accent-ink after:opacity-0 after:transition-opacity ' +
   '[&.active]:font-medium [&.active]:text-foreground [&.active]:after:opacity-100'
 
+/** The words of a nav item show on wide screens; below, the icon alone (the tooltip and screen readers keep the words). */
+const navLabel = 'max-[1400px]:sr-only'
+
 /** Decorative icon before a nav label (the text names the page). */
 function NavIcon({ icon: Icon }: { icon: LucideIcon }) {
   return <Icon className="size-4 shrink-0" aria-hidden="true" />
@@ -136,17 +139,17 @@ function Header() {
   return (
     <header ref={header} className="material-bar sticky top-0 z-10 [padding-top:env(safe-area-inset-top)]">
       <nav className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-2 px-4 pt-2 sm:px-6 lg:h-14 lg:flex-nowrap lg:py-0" aria-label="Main">
+        <RealmChips className="mr-3" />
         <Link to="/" className="mr-3 flex shrink-0 items-center gap-2 font-semibold tracking-tight">
           <img src={logo ?? '/favicon.svg'} alt="" className="size-7 object-contain" />
           <span>{siteName}</span>
         </Link>
-        <RealmChips className="mr-3" />
         {/* Own row below lg, inline from lg up; scrolls sideways with a fade where more items are. */}
         <div ref={links} className="edge-fade order-last -mx-1 flex basis-full items-center gap-1 overflow-x-auto px-1 text-sm whitespace-nowrap lg:order-none lg:mx-0 lg:min-w-0 lg:flex-1 lg:basis-auto lg:px-0">
-          <Link to="/" activeOptions={{ exact: true }} className={navLink}>
-            <NavIcon icon={LayoutDashboard} />
-            {t('nav.dashboard')}
-          </Link>
+          <Link to="/" activeOptions={{ exact: true }} className={navLink} title={t('nav.dashboard')}>
+              <NavIcon icon={LayoutDashboard} />
+              <span className={navLabel}>{t('nav.dashboard')}</span>
+            </Link>
           {(
             [
               ['/rankings', Trophy],
@@ -156,27 +159,27 @@ function Header() {
               ['/database', Database],
             ] as const
           ).map(([to, icon]) => (
-            <Link key={to} to={to} className={navLink}>
+            <Link key={to} to={to} className={navLink} title={t(`nav.${to.slice(1)}`)}>
               <NavIcon icon={icon} />
-              {t(`nav.${to.slice(1)}`)}
+              <span className={navLabel}>{t(`nav.${to.slice(1)}`)}</span>
             </Link>
           ))}
           {features?.seasons && (
-            <Link to="/seasons" className={navLink}>
+            <Link to="/seasons" className={navLink} title={t('nav.seasons')}>
               <NavIcon icon={Medal} />
-              {t('nav.seasons')}
+              <span className={navLabel}>{t('nav.seasons')}</span>
             </Link>
           )}
           {features?.shop && (
-            <Link to="/shop" className={navLink}>
+            <Link to="/shop" className={navLink} title={t('nav.shop')}>
               <NavIcon icon={ShoppingBag} />
-              {t('nav.shop')}
+              <span className={navLabel}>{t('nav.shop')}</span>
             </Link>
           )}
           {features?.donations && (
-            <Link to="/donate" className={navLink}>
+            <Link to="/donate" className={navLink} title={t('nav.donate')}>
               <NavIcon icon={Heart} />
-              {t('nav.donate')}
+              <span className={navLabel}>{t('nav.donate')}</span>
             </Link>
           )}
         </div>
@@ -284,23 +287,16 @@ function Header() {
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
-            <>
-              <Button asChild variant="ghost" size="sm">
-                <Link to="/login" aria-label={t('nav.signIn')}>
-                  <LogIn /> <span className="max-2xl:sr-only">{t('nav.signIn')}</span>
-                </Link>
-              </Button>
-              <Button asChild size="sm">
-                <Link to="/register" aria-label={t('nav.register')}>
-                  <UserPlus /> <span className="max-2xl:sr-only">{t('nav.register')}</span>
-                </Link>
-              </Button>
-            </>
+            <Button asChild size="sm">
+              <Link to="/login" aria-label={`${t('nav.signIn')} / ${t('nav.register')}`}>
+                <LogIn /> <span className="max-md:sr-only">{t('nav.signIn')} / {t('nav.register')}</span>
+              </Link>
+            </Button>
           )}
           {hasDownloads && !onHome && (
             <Button asChild size="sm" className="ml-1 shadow-sm">
               <Link to="/downloads" aria-label={t('nav.downloads')}>
-                <Download /> <span className="max-xl:sr-only">{t('nav.downloads')}</span>
+                <Download /> <span className="max-[1400px]:sr-only">{t('nav.downloads')}</span>
               </Link>
             </Button>
           )}
