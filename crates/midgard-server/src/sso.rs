@@ -446,14 +446,33 @@ pub async fn userinfo(State(st): State<AppState>, headers: HeaderMap) -> Respons
     }
 }
 
-/// `GET /sso/avatar/{who}`: the profile picture of an account, for sites that sign in with it (the forum takes it
-/// over). `who` is the account id (`sub`) or the sign-in `handle`. `404` without a picture. Public: the picture is
-/// shown in the forum anyway.
-pub async fn avatar(
+/// `GET /sso/profile/{who}`: what a site that signs in with MidgardCP keeps in step later on: the display name and the
+/// profile picture (`avatar`: file name, which changes with every new picture; `avatar_url`: where to fetch it).
+/// `who` is the account id or the sign-in `handle`. Public, like the forum page of that person.
+pub async fn profile(
     State(st): State<AppState>,
     axum::extract::Path(who): axum::extract::Path<String>,
 ) -> Response {
-    let found = if let Ok(id) = Uuid::parse_str(&who) {
+    let Some(a) = find_by_who(&st, &who)
+        .await
+        .filter(|a| a.status == "active")
+    else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let base = st.api.public_url().trim_end_matches('/').to_owned();
+    no_store(
+        axum::Json(json!({
+            "name": a.display_name,
+            "avatar": a.avatar,
+            "avatar_url": a.avatar.as_deref().map(|f| format!("{base}{}", crate::api::avatar::path(f))),
+        }))
+        .into_response(),
+    )
+}
+
+/// The account an id or a sign-in handle stands for.
+async fn find_by_who(st: &AppState, who: &str) -> Option<accounts::Account> {
+    let found = if let Ok(id) = Uuid::parse_str(who) {
         accounts::by_id(&st.pg, id).await
     } else if let Some(hex) = who.strip_prefix("bro-").filter(|h| {
         h.len() == 12
@@ -464,10 +483,20 @@ pub async fn avatar(
     } else {
         Ok(None)
     };
-    let file = match found {
-        Ok(Some(a)) if a.status == "active" => a.avatar,
-        _ => None,
-    };
+    found.ok().flatten()
+}
+
+/// `GET /sso/avatar/{who}`: the profile picture of an account, for sites that sign in with it (the forum takes it
+/// over). `who` is the account id (`sub`) or the sign-in `handle`. `404` without a picture. Public: the picture is
+/// shown in the forum anyway.
+pub async fn avatar(
+    State(st): State<AppState>,
+    axum::extract::Path(who): axum::extract::Path<String>,
+) -> Response {
+    let file = find_by_who(&st, &who)
+        .await
+        .filter(|a| a.status == "active")
+        .and_then(|a| a.avatar);
     let Some(file) = file else {
         return StatusCode::NOT_FOUND.into_response();
     };
