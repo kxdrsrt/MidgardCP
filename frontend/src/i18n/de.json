@@ -104,7 +104,10 @@
     "emailOrUsername": "E-Mail oder User Name",
     "gameUsername": "Spielkonto-Name",
     "gameUsernameHint": "Das tippst du im Spiel-Client ein. 4–23 Zeichen: nur A–Z, a–z, 0–9 und _ (keine Leerzeichen, keine anderen Sonderzeichen). Leer lassen, um deinen Benutzernamen zu nutzen.",
-    "separateGame": "Anderen Namen oder anderes Passwort fürs Spiel verwenden"
+    "separateGame": "Anderen Namen oder anderes Passwort fürs Spiel verwenden",
+    "resendMail": "Weitere E-Mail senden",
+    "resendIn": "Weitere E-Mail in {{seconds}} s",
+    "resentMail": "Eine weitere E-Mail ist unterwegs (schau auch im Spam-Ordner nach). Der ältere Link und Code gelten weiter, bis sie ablaufen."
   },
   "setup": {
     "title": "Erster Start",
@@ -198,7 +201,7 @@
     "game_password_required": "Dieses Passwort passt nicht zum Spiel (6–23 Zeichen, keine Leerzeichen, keine Umlaute). Gib unten ein Spiel-Passwort ein.",
     "account_exists": "Es gibt schon ein Konto mit der Adresse deines {{provider}}-Kontos. Melde dich dort an (zum Beispiel mit Magic Link) und verknüpfe {{provider}} unter Sicherheit.",
     "invalid_credentials": "E-Mail, Benutzername oder Passwort ist falsch.",
-    "rate_limited": "Zu viele Versuche. Bitte warte einen Moment.",
+    "rate_limited": "Zu viele Versuche. Bitte warte ein paar Minuten und versuche es dann erneut.",
     "csrf": "Die Anfrage wurde abgelehnt (Sicherheits-Token). Lade die Seite neu.",
     "bad_origin": "Die Anfrage kam von einer anderen Seite und wurde abgelehnt.",
     "email_taken": "Diese E-Mail-Adresse ist schon registriert.",

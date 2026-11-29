@@ -104,7 +104,10 @@
     "emailOrUsername": "E-mail or User Name",
     "gameUsername": "Game account name",
     "gameUsernameHint": "What you type in the game client. 4–23 characters: only A–Z, a–z, 0–9 and _ (no spaces, no other symbols). Leave empty to use your user name.",
-    "separateGame": "Use a different name or password for the game"
+    "separateGame": "Use a different name or password for the game",
+    "resendMail": "Send another e-mail",
+    "resendIn": "Send another e-mail in {{seconds}} s",
+    "resentMail": "Another e-mail is on its way (check your spam folder, too). The older link and code stop working only when they expire."
   },
   "setup": {
     "title": "First start",
@@ -198,7 +201,7 @@
     "game_password_required": "This password does not fit the game (6–23 characters, no spaces, no ä/ö/ü). Enter a game password below.",
     "account_exists": "An account with the address of your {{provider}} account exists already. Sign in to it (for example with a magic link), then link {{provider}} under Security.",
     "invalid_credentials": "E-mail, user name or password is wrong.",
-    "rate_limited": "Too many attempts. Please wait a moment.",
+    "rate_limited": "Too many attempts. Please wait a few minutes and try again.",
     "csrf": "The request was refused (security token). Reload the page.",
     "bad_origin": "The request came from another site and was refused.",
     "email_taken": "This e-mail address is already registered.",

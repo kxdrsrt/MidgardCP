@@ -217,9 +217,12 @@ impl Limits {
 #[derive(Default)]
 pub struct Failures {
     map: std::sync::Mutex<HashMap<String, (std::time::Instant, u32)>>,
+    /// The same failures over a longer window: slow guessing that stays under the short limits still adds up.
+    long: std::sync::Mutex<HashMap<String, (std::time::Instant, u32)>>,
 }
 
 pub const FAIL_WINDOW: Duration = Duration::from_secs(180);
+pub const FAIL_LONG_WINDOW: Duration = Duration::from_secs(3600);
 
 impl Failures {
     /// `true` if `key` had `max` or more failures in the current window.
@@ -229,7 +232,24 @@ impl Failures {
             .is_some_and(|(start, n)| start.elapsed() < FAIL_WINDOW && *n >= max)
     }
 
+    /// `true` if `key` had `max` or more failures within the last hour.
+    pub fn blocked_long(&self, key: &str, max: u32) -> bool {
+        let map = self.long.lock().expect("lock");
+        map.get(key)
+            .is_some_and(|(start, n)| start.elapsed() < FAIL_LONG_WINDOW && *n >= max)
+    }
+
     pub fn record(&self, key: &str) {
+        {
+            let mut map = self.long.lock().expect("lock");
+            let e = map
+                .entry(key.to_string())
+                .or_insert((std::time::Instant::now(), 0));
+            if e.0.elapsed() >= FAIL_LONG_WINDOW {
+                *e = (std::time::Instant::now(), 0);
+            }
+            e.1 += 1;
+        }
         let mut map = self.map.lock().expect("lock");
         let e = map
             .entry(key.to_string())
@@ -244,6 +264,9 @@ impl Failures {
         let mut map = self.map.lock().expect("lock");
         map.retain(|_, (start, _)| start.elapsed() < FAIL_WINDOW);
         map.shrink_to_fit();
+        let mut long = self.long.lock().expect("lock");
+        long.retain(|_, (start, _)| start.elapsed() < FAIL_LONG_WINDOW);
+        long.shrink_to_fit();
     }
 }
 
@@ -885,6 +908,19 @@ pub fn locale(l: Option<&str>) -> &'static str {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn failures_count_over_an_hour_as_well() {
+        let f = super::Failures::default();
+        for _ in 0..14 {
+            f.record("a|1");
+        }
+        assert!(!f.blocked_long("a|1", 15));
+        f.record("a|1");
+        assert!(f.blocked_long("a|1", 15));
+        assert!(!f.blocked_long("b|1", 15), "other keys are not affected");
+        assert!(f.blocked("a|1", 5), "the short window counts too");
+    }
+
     use super::*;
 
     #[test]

@@ -1,6 +1,6 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
-import { Check, Fingerprint, KeyRound, LogIn, MailCheck, WandSparkles } from 'lucide-react'
-import { useState } from 'react'
+import { Check, Fingerprint, KeyRound, LogIn, MailCheck, RotateCw, WandSparkles } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Field, FormError, Page } from '@/components/form'
 import { OAuthError, OrDivider, ProviderButtons } from '@/components/provider-buttons'
@@ -10,6 +10,9 @@ import { post } from '@/lib/api'
 import { continueAfterSignIn, oauthSearch, useAuthOptions } from '@/lib/auth'
 import { cancelled, getPasskey, passkeysSupported } from '@/lib/passkey'
 import { type SessionView, useSession, useSetSession } from '@/lib/session'
+
+/** About as long as the server waits between mails to one address. */
+const RESEND_SECONDS = 60
 
 export const Route = createFileRoute('/login')({ validateSearch: oauthSearch, component: Login })
 
@@ -27,9 +30,17 @@ function Login() {
   const [byMail, setByMail] = useState(false)
   const [sent, setSent] = useState(false)
   const [mailCode, setMailCode] = useState('')
+  const [resent, setResent] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
   const needsCode = session?.mfa_required
+  // Seconds until another mail may be asked for (the server also limits how many it sends).
+  const [wait, setWait] = useState(0)
+  useEffect(() => {
+    if (wait <= 0) return
+    const id = window.setTimeout(() => setWait((w) => w - 1), 1000)
+    return () => window.clearTimeout(id)
+  }, [wait])
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -39,6 +50,7 @@ function Login() {
       if (!needsCode && byMail && !sent) {
         await post('/auth/login-code/request', { email })
         setSent(true)
+        setWait(RESEND_SECONDS)
         return
       }
       const s = needsCode
@@ -96,6 +108,21 @@ function Login() {
       await post('/auth/login-code/request', { email: email.trim() })
       setByMail(true)
       setSent(true)
+      setWait(RESEND_SECONDS)
+    } catch (err) {
+      setError(err)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function resend() {
+    setBusy(true)
+    setError(null)
+    try {
+      await post('/auth/login-code/request', { email: email.trim() })
+      setWait(RESEND_SECONDS)
+      setResent(true)
     } catch (err) {
       setError(err)
     } finally {
@@ -104,6 +131,7 @@ function Login() {
   }
 
   function switchMode(mail: boolean) {
+    setResent(false)
     setByMail(mail)
     setSent(false)
     setMailCode('')
@@ -156,6 +184,10 @@ function Login() {
               <Field id="mailcode" label={t('auth.mailCode')} value={mailCode} onChange={setMailCode} autoComplete="one-time-code" inputMode="numeric" />
               <FormError error={error} />
               <Button type="submit" disabled={busy}><LogIn /> {t('auth.signInButton')}</Button>
+              <Button type="button" variant="outline" disabled={busy || wait > 0} onClick={() => void resend()}>
+                <RotateCw /> {wait > 0 ? t('auth.resendIn', { seconds: wait }) : t('auth.resendMail')}
+              </Button>
+              {resent && wait > 0 && <p className="text-center text-xs text-muted-foreground" role="status">{t('auth.resentMail')}</p>}
               <Button type="button" variant="ghost" onClick={() => switchMode(true)}>{t('auth.otherAddress')}</Button>
             </form>
           ) : (

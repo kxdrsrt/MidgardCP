@@ -27,6 +27,9 @@ const TOTP_LABEL: &str = "totp-secret";
 /// Failed attempts per (target, client network) and per target in one window (`api::FAIL_WINDOW`).
 const FAIL_PAIR: u32 = 5;
 const FAIL_TARGET: u32 = 50;
+/// The same per hour: a guesser who stays under the short limits is stopped after this many.
+const FAIL_PAIR_HOUR: u32 = 15;
+const FAIL_TARGET_HOUR: u32 = 100;
 
 #[derive(Serialize, utoipa::ToSchema)]
 pub struct SessionView {
@@ -155,7 +158,12 @@ pub(crate) async fn send_verification(st: &AppState, a: &Account) -> ApiResult<(
 /// Refuses early if the target is locked by failed attempts from this network or from everywhere.
 fn fail_check(st: &AppState, target: &str, ip: &ClientIp) -> ApiResult<()> {
     let f = &st.api.limits.failures;
-    if f.blocked(&format!("{target}|{}", ip.key()), FAIL_PAIR) || f.blocked(target, FAIL_TARGET) {
+    let pair = format!("{target}|{}", ip.key());
+    if f.blocked(&pair, FAIL_PAIR)
+        || f.blocked(target, FAIL_TARGET)
+        || f.blocked_long(&pair, FAIL_PAIR_HOUR)
+        || f.blocked_long(target, FAIL_TARGET_HOUR)
+    {
         return Err(ApiError::too_many());
     }
     Ok(())
