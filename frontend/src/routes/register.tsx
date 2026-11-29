@@ -1,4 +1,4 @@
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { Link, Navigate, createFileRoute } from '@tanstack/react-router'
 import { UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { post } from '@/lib/api'
 import { useAuthOptions } from '@/lib/auth'
+import { useSession } from '@/lib/session'
 
 export const Route = createFileRoute('/register')({ component: Register })
 
@@ -19,6 +20,7 @@ export const Route = createFileRoute('/register')({ component: Register })
 function Register() {
   const { t, i18n } = useTranslation()
   const options = useAuthOptions().data
+  const session = useSession().data
   const master = useMasterFields()
   const [email, setEmail] = useState('')
   const [error, setError] = useState<unknown>(null)
@@ -38,6 +40,9 @@ function Register() {
       setBusy(false)
     }
   }
+
+  // Somebody who is signed in has no use for the sign-up form: on to the account.
+  if (session?.authenticated) return <Navigate to="/me" replace />
 
   return (
     <Page title={t('auth.registerTitle')} narrow>
