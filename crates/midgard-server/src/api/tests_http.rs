@@ -9998,6 +9998,76 @@ async fn a_typed_game_account_id_finds_its_linked_owner_before_the_block_owner()
 }
 
 #[tokio::test]
+async fn sign_ups_nobody_confirmed_are_deleted_and_free_their_name() {
+    let Some(env) = Env::new().await else { return };
+    for (email, name) in [
+        ("old@cp.test", "Old_squatter"),
+        ("new@cp.test", "New_squatter"),
+        ("kept@cp.test", "Kept_player"),
+    ] {
+        let mut c = env.client();
+        let (s, b) = c
+            .post(
+                "/auth/register",
+                json!({ "email": email, "username": name, "password": "squat-password-1", "game_password": "ingame77" }),
+            )
+            .await;
+        assert_eq!(s, StatusCode::ACCEPTED, "{b}");
+    }
+    let kept: uuid::Uuid =
+        sqlx::query_scalar("SELECT id FROM account WHERE email = 'kept@cp.test'")
+            .fetch_one(&env.pg)
+            .await
+            .unwrap();
+    midgard_store::accounts::mark_email_verified(&env.pg, kept)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE account SET created_at = now() - interval '8 days' WHERE email IN ('old@cp.test', 'kept@cp.test')")
+        .execute(&env.pg)
+        .await
+        .unwrap();
+
+    assert_eq!(crate::signup::purge_unverified(&env.state).await, 1);
+    let left: Vec<String> = sqlx::query_scalar(
+        "SELECT COALESCE(username::text, '-') FROM account WHERE status = 'active' ORDER BY username",
+    )
+    .fetch_all(&env.pg)
+    .await
+    .unwrap();
+    assert_eq!(
+        left,
+        vec!["Kept_player", "New_squatter"],
+        "only the old unconfirmed one went"
+    );
+    let status: String =
+        sqlx::query_scalar("SELECT status FROM account WHERE email LIKE 'deleted+%'")
+            .fetch_one(&env.pg)
+            .await
+            .unwrap();
+    assert_eq!(status, "deleted");
+    // The name and the address are free again.
+    let mut c = env.client();
+    let (s, b) = c
+        .post(
+            "/auth/register",
+            json!({ "email": "old@cp.test", "username": "Old_squatter", "password": "real-password-12", "game_password": "ingame78" }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::ACCEPTED, "{b}");
+    let (s, _) = {
+        let mut other = env.client();
+        other
+            .post(
+                "/auth/register",
+                json!({ "email": "other@cp.test", "username": "Old_squatter", "password": "real-password-12", "game_password": "ingame79" }),
+            )
+            .await
+    };
+    assert_eq!(s, StatusCode::CONFLICT, "the new owner holds the name now");
+    env.drop().await;
+}
+
+#[tokio::test]
 async fn confirming_the_address_signs_the_person_in() {
     let Some(env) = Env::new().await else { return };
     let mut c = env.client();

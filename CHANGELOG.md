@@ -36,6 +36,8 @@ changes; they are always listed under **Breaking**.
 - `GET /sso/profile/{who}` answers `410` with `{"status":"deleted"}` for a deleted account (`404` stays for a locked or unknown one), so a site that keeps a copy of the person (the forum) can end its logins and remove the personal data.
 - The page carries the `/site` answer (`<script id="site-data" type="application/json">`), so the first paint already has the server's name, links and modules: no flash of the default name, no late footer links.
 
+- `security.unverified_account_days` (default 7, `0` = never): a sign-up whose e-mail address nobody confirmed is deleted after that many days, so a user name or an address cannot be held for ever (hourly job, audit entry `account.purged_unverified`). Accounts with a linked sign-in, a game account, a role or a booking are never touched.
+
 ### Fixed
 
 - Narrow screens: pages with a long unbreakable word or a wide row (downloads, Staff → Client assets, Donate, Modules) no longer scroll sideways; a one-column grid now has a minimum track width of 0.

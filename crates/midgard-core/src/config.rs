@@ -696,8 +696,15 @@ pub struct SecurityConfig {
     /// Domains that are accepted although the built-in list or `email_domain_block` has them.
     #[serde(default)]
     pub email_domain_allow: Vec<String>,
+    /// A sign-up whose e-mail address is still unconfirmed after this many days is deleted (its user name and
+    /// address are free again). 0 keeps them for ever.
+    #[serde(default = "default_unverified_days")]
+    pub unverified_account_days: u32,
 }
 
+fn default_unverified_days() -> u32 {
+    7
+}
 fn default_session_days() -> u32 {
     30
 }
@@ -729,6 +736,7 @@ impl Default for SecurityConfig {
             block_disposable_email: true,
             email_domain_block: Vec::new(),
             email_domain_allow: Vec::new(),
+            unverified_account_days: default_unverified_days(),
         }
     }
 }

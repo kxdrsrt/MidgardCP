@@ -19,6 +19,7 @@ require_2fa_for_admins = true
 open_registration = true
 # Throw-away mail services (mail.tm, 10minutemail, …; built-in list of about 10 000 domains) cannot sign up.
 # block_disposable_email = true
+# unverified_account_days = 7   # delete sign-ups whose e-mail address nobody confirmed (frees the name); 0 = keep
 # email_domain_block = ["spam.example"]       # more domains (and their subdomains) to refuse
 # email_domain_allow = ["mail.tm"]            # accept these although a list has them
 # Game accounts per master account and realm; the first three get the ids of the master account's block

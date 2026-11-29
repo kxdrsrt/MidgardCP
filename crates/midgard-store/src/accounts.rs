@@ -115,6 +115,28 @@ pub async fn create_master(
 }
 
 /// The account whose id starts with these 12 hex digits (the sign-in handle of other sites is made of them).
+/// Form sign-ups (they have a password, no linked sign-in, game account, role or booking) whose address is still
+/// unconfirmed after `days`: with the avatar file name to remove.
+pub async fn stale_unverified(
+    pool: &PgPool,
+    days: i32,
+) -> Result<Vec<(Uuid, Option<String>)>, StoreError> {
+    Ok(sqlx::query_as(
+        "SELECT a.id, a.avatar FROM account a \
+         WHERE a.status = 'active' AND a.email_verified_at IS NULL AND a.password_hash IS NOT NULL \
+           AND a.created_at < now() - make_interval(days => $1) \
+           AND NOT EXISTS (SELECT 1 FROM account_identity i WHERE i.account_id = a.id) \
+           AND NOT EXISTS (SELECT 1 FROM game_account_link l WHERE l.account_id = a.id) \
+           AND NOT EXISTS (SELECT 1 FROM account_role r WHERE r.account_id = a.id) \
+           AND NOT EXISTS (SELECT 1 FROM ledger_entry e WHERE e.account_id = a.id) \
+           AND NOT EXISTS (SELECT 1 FROM escrow_item x WHERE x.account_id = a.id) \
+         ORDER BY a.created_at LIMIT 200",
+    )
+    .bind(days)
+    .fetch_all(pool)
+    .await?)
+}
+
 pub async fn by_id_prefix(pool: &PgPool, hex12: &str) -> Result<Option<Account>, StoreError> {
     let sql = format!(
         "SELECT {ACCOUNT_COLS} FROM account a WHERE substr(replace(a.id::text, '-', ''), 1, 12) = $1 LIMIT 1"

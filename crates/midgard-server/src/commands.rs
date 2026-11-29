@@ -76,6 +76,7 @@ pub async fn serve(config: Config) -> Result<ExitCode> {
     crate::api::vote::spawn_jobs(state.clone());
     crate::api::seasons::spawn_jobs(state.clone());
     crate::api::tickets::spawn_jobs(state.clone());
+    crate::signup::spawn_jobs(state.clone());
     crate::api::donations::spawn_jobs(state.clone());
     let app = router(state);
     axum::serve(

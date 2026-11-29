@@ -380,6 +380,56 @@ async fn claim(
     }
 }
 
+/// Hourly: deletes sign-ups whose address nobody confirmed (`security.unverified_account_days`), so a name or an
+/// address cannot be held for ever by someone who never meant to play.
+pub fn spawn_jobs(st: AppState) {
+    tokio::spawn(async move {
+        let mut tick = tokio::time::interval(std::time::Duration::from_secs(3600));
+        loop {
+            tick.tick().await;
+            let n = purge_unverified(&st).await;
+            if n > 0 {
+                tracing::info!(n, "deleted sign-ups with an unconfirmed address");
+            }
+        }
+    });
+}
+
+/// One pass of [`spawn_jobs`]; returns how many accounts it deleted.
+pub async fn purge_unverified(st: &AppState) -> usize {
+    let days = st.api.config.security.unverified_account_days;
+    if days == 0 {
+        return 0;
+    }
+    let Ok(stale) =
+        accounts::stale_unverified(&st.pg, i32::try_from(days).unwrap_or(i32::MAX)).await
+    else {
+        return 0;
+    };
+    let mut done = 0;
+    for (id, avatar) in stale {
+        if !matches!(
+            midgard_store::privacy::delete(&st.pg, id).await,
+            Ok(midgard_store::privacy::Deleted::Done(_))
+        ) {
+            continue;
+        }
+        crate::api::avatar::remove(st, avatar.as_deref()).await;
+        let _ = accounts::audit(
+            &st.pg,
+            Some(id),
+            "account.purged_unverified",
+            Some(&id.to_string()),
+            None,
+            None,
+            json!({ "days": days }),
+        )
+        .await;
+        done += 1;
+    }
+    done
+}
+
 /// Call when an address has just been confirmed: makes the game accounts that wait for it.
 pub async fn after_verification(st: &AppState, account_id: Uuid) {
     let Ok(Some(sealed)) = accounts::take_signup_secret(&st.pg, account_id).await else {
