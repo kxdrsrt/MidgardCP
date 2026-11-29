@@ -707,6 +707,7 @@
     "platformWindows": "Windows",
     "platformMac": "macOS",
     "platformLinux": "Linux",
+    "installer": "Installer (recommended)",
     "small": "Small client",
     "full": "Full client",
     "soon": "Coming soon",

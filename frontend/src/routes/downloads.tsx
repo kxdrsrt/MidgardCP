@@ -13,7 +13,7 @@ import type { Schemas } from '@/lib/session'
 
 type View = Schemas['DownloadView']
 type Os = 'windows' | 'mac' | 'linux'
-type Variant = 'small' | 'full'
+type Variant = 'installer' | 'small' | 'full'
 
 const PLATFORMS: { os: Os; icon: ComponentType<SVGProps<SVGSVGElement>>; label: string }[] = [
   { os: 'windows', icon: WindowsIcon, label: 'downloads.platformWindows' },
@@ -30,9 +30,11 @@ function osOf(d: View): Os | null {
   return null
 }
 
-/** "small" when title or link say so (small, lite, mini, klein); everything else is the full client. */
+/** "installer" (a small program that downloads the rest), "small" (small, lite, mini, klein) or the full client. */
 function variantOf(d: View): Variant {
-  return /small|lite|mini|klein/i.test(`${d.title} ${d.url}`) ? 'small' : 'full'
+  const text = `${d.title} ${d.url}`
+  if (/install|setup/i.test(text)) return 'installer'
+  return /small|lite|mini|klein/i.test(text) ? 'small' : 'full'
 }
 
 export const Route = createFileRoute('/downloads')({ component: Downloads })
@@ -61,9 +63,11 @@ function Downloads() {
                 <Icon className="size-6 text-muted-foreground" aria-hidden /> {t(label)}
               </h2>
               <div className="grid gap-4 md:grid-cols-2">
-                {(['small', 'full'] as const).map((v) => {
-                  const d = slots.get(`${os}/${v}`)
-                  return d ? <Tile key={v} d={d} variant={v} /> : <SoonTile key={v} variant={v} />
+                {/* left: the installer (or the small client), right: the full client */}
+                {(['installer', 'full'] as const).map((v) => {
+                  const d = v === 'installer' ? (slots.get(`${os}/installer`) ?? slots.get(`${os}/small`)) : slots.get(`${os}/full`)
+                  const shown: Variant = d ? variantOf(d) : v
+                  return d ? <Tile key={v} d={d} variant={shown} /> : <SoonTile key={v} variant={v} />
                 })}
               </div>
             </section>
@@ -101,7 +105,7 @@ function Tile({ d, variant }: { d: View; variant: Variant }) {
     <Card className="h-full">
       <CardContent className="flex h-full min-h-48 flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant={variant === 'full' ? 'default' : 'secondary'}>{t(`downloads.${variant}`)}</Badge>
+          <Badge variant={variant === 'installer' ? 'default' : 'secondary'}>{t(`downloads.${variant}`)}</Badge>
           {d.version && <Badge variant="outline">{d.version}</Badge>}
         </div>
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
