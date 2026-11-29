@@ -139,13 +139,13 @@ function Header() {
 
   return (
     <header ref={header} className="material-bar sticky top-0 z-10 [padding-top:env(safe-area-inset-top)]">
-      <nav className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-2 px-4 pt-2 sm:px-6 md:h-14 md:flex-nowrap md:py-0" aria-label="Main">
-        <Link to="/" className="mr-3 flex shrink-0 items-center gap-2 font-semibold tracking-tight">
+      <nav className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-2 px-4 pt-2 sm:px-6 md:grid md:h-14 md:grid-cols-[1fr_auto_1fr] md:gap-x-4 md:py-0" aria-label="Main">
+        <Link to="/" className="mr-3 flex shrink-0 items-center gap-2 font-semibold tracking-tight md:mr-0 md:justify-self-start">
           <img src={logo ?? '/favicon.svg'} alt="" className="size-7 object-contain" />
           <span>{siteName}</span>
         </Link>
         {/* Own row below lg, inline from lg up; scrolls sideways with a fade where more items are. */}
-        <div ref={links} className="edge-fade order-last -mx-1 flex basis-full items-center gap-1 overflow-x-auto px-1 text-sm whitespace-nowrap md:order-none md:mx-0 md:min-w-0 md:flex-1 md:basis-auto md:px-0">
+        <div ref={links} className="edge-fade order-last -mx-1 flex basis-full items-center gap-1 overflow-x-auto px-1 text-sm whitespace-nowrap md:order-none md:mx-0 md:min-w-0 md:basis-auto md:justify-self-center md:px-0">
           <Link to="/" activeOptions={{ exact: true }} className={navLink} title={t('nav.dashboard')}>
               <NavIcon icon={LayoutDashboard} />
               <span className={navLabel}>{t('nav.dashboard')}</span>
@@ -183,7 +183,7 @@ function Header() {
             </Link>
           )}
         </div>
-        <div className="ml-auto flex shrink-0 items-center justify-end gap-1 max-md:flex-wrap">
+        <div className="ml-auto flex shrink-0 items-center justify-end gap-1 max-md:flex-wrap md:ml-0 md:justify-self-end">
           {hasDownloads && !onHome && (
             <Button asChild size="sm" className="mr-1 shadow-sm">
               <Link to="/downloads" aria-label={t('nav.downloads')}>
