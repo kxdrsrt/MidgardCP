@@ -621,7 +621,16 @@
     "deleteConfirm": "„{{name}}“ auf Anfrage löschen? Persönliche Daten werden entfernt, die Person bekommt eine Mail. Grund oben eintragen.",
     "deleteNow": "Löschen",
     "masterNo": "Master-Konto Nr. {{no}}",
-    "reservedIds": "Reservierte Spielkonto-IDs"
+    "reservedIds": "Reservierte Spielkonto-IDs",
+    "gameAccounts": "Spielkonten",
+    "gameSearch": "Spielkonto-Name oder ID suchen",
+    "notLinked": "keinem Master-Konto zugeordnet",
+    "gameNone": "Keine Spielkonten gefunden.",
+    "gameGroup": "Gruppe",
+    "groupSave": "Gruppe setzen",
+    "groupApply": "Rollen sagen {{group}}: übernehmen",
+    "groupSaved": "Gruppe ist jetzt {{group}}. Gilt beim nächsten Login.",
+    "groupHint": "Braucht oben einen Grund. Gilt beim nächsten Login; Gruppen ab GM-Stufe darf nur ein Administrator vergeben."
   },
   "news": {
     "title": "News",
@@ -706,7 +715,8 @@
       "accounts_delete": "Konten löschen",
       "shop_manage": "Shop verwalten",
       "donations_manage": "Spenden verwalten",
-      "api_keys_manage": "API-Keys verwalten"
+      "api_keys_manage": "API-Keys verwalten",
+      "game_groups": "Spielgruppen setzen"
     },
     "permHint": {
       "admin_dashboard": "Zahlen und letzte Staff-Aktionen",
@@ -725,7 +735,8 @@
       "accounts_delete": "Web-Konten auf Anfrage löschen (DSGVO); protokolliert",
       "shop_manage": "Produkte, Shop-Regel, Käufe erstatten",
       "donations_manage": "Pakete, Anbieter, Discord-Stufen, alle Spenden",
-      "api_keys_manage": "Keys für Werkzeuge erzeugen und widerrufen (sehen auch Staff-Daten)"
+      "api_keys_manage": "Keys für Werkzeuge erzeugen und widerrufen (sehen auch Staff-Daten)",
+      "game_groups": "Spielgruppe (Rechte im Spiel) von Spielkonten ändern"
     }
   },
   "downloads": {

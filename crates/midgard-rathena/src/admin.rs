@@ -69,6 +69,70 @@ pub async fn game_account(
     }))
 }
 
+/// One row of the staff search over a realm's game accounts.
+#[derive(Debug, Clone, Serialize)]
+pub struct GameAccountRow {
+    pub account_id: u32,
+    pub userid: String,
+    pub group_id: i32,
+    pub state: i64,
+    pub last_login: Option<String>,
+}
+
+/// Game accounts whose name contains `q` or whose id is `q` (empty `q`: the newest), at most `limit`.
+pub async fn search(
+    read: &MySqlPool,
+    q: &str,
+    limit: i64,
+) -> Result<Vec<GameAccountRow>, sqlx::Error> {
+    let q = q.trim();
+    let pattern = format!(
+        "%{}%",
+        q.replace('\\', "\\\\")
+            .replace('%', "\\%")
+            .replace('_', "\\_")
+    );
+    let id = q.trim_start_matches('#').parse::<i64>().unwrap_or(-1);
+    sqlx::query(
+        "SELECT CAST(`account_id` AS SIGNED), CAST(`userid` AS CHAR), CAST(`group_id` AS SIGNED), \
+                CAST(`state` AS SIGNED), \
+                CAST(IF(`lastlogin` IS NULL OR `lastlogin` = '0000-00-00 00:00:00', NULL, `lastlogin`) AS CHAR) \
+         FROM `login` WHERE `sex` <> 'S' AND (? = '' OR `userid` LIKE ? OR `account_id` = ?) \
+         ORDER BY `account_id` DESC LIMIT ?",
+    )
+    .bind(q)
+    .bind(pattern)
+    .bind(id)
+    .bind(limit)
+    .fetch_all(read)
+    .await?
+    .iter()
+    .map(|r| {
+        Ok(GameAccountRow {
+            account_id: r.try_get::<i64, _>(0)? as u32,
+            userid: r.try_get(1)?,
+            group_id: r.try_get::<i64, _>(2)? as i32,
+            state: r.try_get(3)?,
+            last_login: r.try_get(4)?,
+        })
+    })
+    .collect()
+}
+
+/// Sets the group of a game account (the new group counts at its next login). `true` if the account exists.
+pub async fn set_group(
+    write: &MySqlPool,
+    account_id: u32,
+    group_id: i32,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query("UPDATE `login` SET `group_id` = ? WHERE `account_id` = ? AND `sex` <> 'S'")
+        .bind(group_id)
+        .bind(account_id)
+        .execute(write)
+        .await?;
+    exists(write, account_id).await
+}
+
 /// Blocks permanently (`until` = None) or until a unix time. `true` if the account exists.
 pub async fn ban(
     write: &MySqlPool,

@@ -559,6 +559,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/realms/{realm}/game-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Searches the game accounts of a realm, linked or not (at most 50). */
+        get: operations["game_search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/realms/{realm}/game-accounts/{account_id}/ban": {
         parameters: {
             query?: never;
@@ -570,6 +587,26 @@ export interface paths {
         put?: never;
         /** Bans a game account (permanent or for some days); optionally kicks it now. */
         post: operations["ban"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/realms/{realm}/game-accounts/{account_id}/group": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Sets the group of a game account (counts at its next login). Groups from `gm_group_min` up (and taking an
+         *     account out of one) need an administrator.
+         */
+        put: operations["set_game_group"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3619,15 +3656,39 @@ export interface components {
             imported_credits?: number | null;
             userid: string;
         };
+        GameAccountRowView: {
+            /** Format: int32 */
+            account_id: number;
+            /** Format: int32 */
+            group_id: number;
+            last_login?: string | null;
+            /** @description The master account that owns it, if linked. */
+            owner?: string | null;
+            owner_name?: string | null;
+            /** @description `blocked` for a permanent ban, otherwise `ok`. */
+            standing: string;
+            userid: string;
+        };
+        GameAccountSearch: {
+            accounts: components["schemas"]["GameAccountRowView"][];
+            groups: components["schemas"]["GroupChoice"][];
+        };
         GameAccountStaffView: {
             /** Format: int32 */
             account_id: number;
             characters: components["schemas"]["StaffCharView"][];
             /**
              * Format: int32
+             * @description The group the web roles of the owner stand for in this realm (`role_groups`); `None` = not managed.
+             */
+            expected_group?: number | null;
+            /**
+             * Format: int32
              * @description rAthena group (GMs have high groups).
              */
             group_id: number;
+            /** @description Names for group numbers (`groups` of the realm), for the picker. */
+            groups: components["schemas"]["GroupChoice"][];
             last_ip?: string | null;
             last_login?: string | null;
             realm: string;
@@ -3667,6 +3728,19 @@ export interface components {
         };
         GrantView: {
             id: string;
+        };
+        GroupBody: {
+            /**
+             * Format: int32
+             * @description rAthena group id, 0 to 9999.
+             */
+            group_id: number;
+            reason: string;
+        };
+        GroupChoice: {
+            /** Format: int32 */
+            id: number;
+            name: string;
         };
         GroupItemView: {
             /** Format: int32 */
@@ -7493,6 +7567,68 @@ export interface operations {
             };
         };
     };
+    game_search: {
+        parameters: {
+            query?: {
+                /** @description Part of the game user name, or a game account id; empty = the newest accounts. */
+                q?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Realm id */
+                realm: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameAccountSearch"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown realm */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Realm database not reachable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     ban: {
         parameters: {
             query?: never;
@@ -7548,6 +7684,78 @@ export interface operations {
                 };
             };
             /** @description Reason missing or days out of range */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Realm database not reachable or read-only */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    set_game_group: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Realm id */
+                realm: string;
+                /** @description Game account id */
+                account_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupBody"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing permission or rank */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Reason missing or group out of range */
             422: {
                 headers: {
                     [name: string]: unknown;

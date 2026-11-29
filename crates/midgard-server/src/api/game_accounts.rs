@@ -193,6 +193,7 @@ pub async fn create(
         json!({ "userid": b.userid.trim() }),
     )
     .await?;
+    super::admin::sync_role_groups(&st, auth.account.id, false, None).await;
     Ok((
         StatusCode::CREATED,
         Json(GameAccountRef {
@@ -281,6 +282,7 @@ pub async fn link(
         json!({ "userid": userid }),
     )
     .await?;
+    super::admin::sync_role_groups(&st, auth.account.id, false, None).await;
     let imported_credits = match midgard_store::fluxcp::claim(
         &st.pg,
         &realm_id,

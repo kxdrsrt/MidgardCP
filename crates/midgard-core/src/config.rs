@@ -1096,6 +1096,21 @@ pub struct RealmConfig {
     /// is confirmed. Turn off for a realm where players create accounts themselves.
     #[serde(default = "default_true")]
     pub signup_game_account: bool,
+    /// Game group (`login.group_id`) that a web role stands for, e.g. `{ admin = 99, gm = 40 }`. When the roles of a
+    /// master account change, its game accounts in this realm get the highest group of its roles (and go back to 0
+    /// when the last mapped role is taken away). Empty = the game group is only changed by hand.
+    #[serde(default)]
+    pub role_groups: std::collections::BTreeMap<String, i32>,
+    /// Names for the group numbers in the staff pages (`{ id = 99, name = "Supreme Admin" }`); free text, only shown.
+    #[serde(default)]
+    pub groups: Vec<GroupName>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GroupName {
+    pub id: i32,
+    pub name: String,
 }
 
 fn default_gm_group_min() -> i32 {
@@ -1261,6 +1276,20 @@ impl Config {
             if !r.db.url.starts_with("mysql://") && !r.db.url.starts_with("mariadb://") {
                 return Err(ConfigError::Invalid(format!(
                     "realm {}: db.url must start with mysql://",
+                    r.id
+                )));
+            }
+            if (!r.role_groups.is_empty() || !r.groups.is_empty()) && r.db.write_url.is_none() {
+                return Err(ConfigError::Invalid(format!(
+                    "realm {}: role_groups needs db.write_url",
+                    r.id
+                )));
+            }
+            if r.role_groups.values().any(|g| !(0..=9999).contains(g))
+                || r.groups.iter().any(|g| !(0..=9999).contains(&g.id))
+            {
+                return Err(ConfigError::Invalid(format!(
+                    "realm {}: group ids are numbers from 0 to 9999",
                     r.id
                 )));
             }

@@ -621,7 +621,16 @@
     "deleteConfirm": "Delete \"{{name}}\" on request? Personal data is removed and the person gets a mail. Enter the reason above.",
     "deleteNow": "Delete",
     "masterNo": "Master account no. {{no}}",
-    "reservedIds": "Reserved game account ids"
+    "reservedIds": "Reserved game account ids",
+    "gameAccounts": "Game accounts",
+    "gameSearch": "Search game user name or id",
+    "notLinked": "not linked to a master account",
+    "gameNone": "No game accounts found.",
+    "gameGroup": "Group",
+    "groupSave": "Set group",
+    "groupApply": "Roles say {{group}}: apply",
+    "groupSaved": "Group is now {{group}}. It counts at the next login.",
+    "groupHint": "Needs a reason above. Counts at the next login; groups from the GM level up need an administrator."
   },
   "news": {
     "title": "News",
@@ -706,7 +715,8 @@
       "accounts_delete": "Delete accounts",
       "shop_manage": "Manage the shop",
       "donations_manage": "Manage donations",
-      "api_keys_manage": "Manage API keys"
+      "api_keys_manage": "Manage API keys",
+      "game_groups": "Set game groups"
     },
     "permHint": {
       "admin_dashboard": "Numbers and recent staff actions",
@@ -725,7 +735,8 @@
       "accounts_delete": "Delete web accounts on request (GDPR); logged",
       "shop_manage": "Products, shop policy, refunds",
       "donations_manage": "Packages, providers, Discord tiers, every donation",
-      "api_keys_manage": "Create and revoke keys for tools (they see staff data too)"
+      "api_keys_manage": "Create and revoke keys for tools (they see staff data too)",
+      "game_groups": "Change the game group (rights ingame) of game accounts"
     }
   },
   "downloads": {

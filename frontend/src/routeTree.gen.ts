@@ -33,6 +33,7 @@ import { Route as AdminApiKeysRouteImport } from './routes/admin/api-keys'
 import { Route as AdminAssetsRouteImport } from './routes/admin/assets'
 import { Route as AdminDonationsRouteImport } from './routes/admin/donations'
 import { Route as AdminDownloadsRouteImport } from './routes/admin/downloads'
+import { Route as AdminGameAccountsRouteImport } from './routes/admin/game-accounts'
 import { Route as AdminIpBansRouteImport } from './routes/admin/ip-bans'
 import { Route as AdminLogsRouteImport } from './routes/admin/logs'
 import { Route as AdminModulesRouteImport } from './routes/admin/modules'
@@ -192,6 +193,11 @@ const AdminDonationsRoute = AdminDonationsRouteImport.update({
 const AdminDownloadsRoute = AdminDownloadsRouteImport.update({
   id: '/downloads',
   path: '/downloads',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminGameAccountsRoute = AdminGameAccountsRouteImport.update({
+  id: '/game-accounts',
+  path: '/game-accounts',
   getParentRoute: () => AdminRouteRoute,
 } as any)
 const AdminIpBansRoute = AdminIpBansRouteImport.update({
@@ -419,6 +425,7 @@ export interface FileRoutesByFullPath {
   '/admin/assets': typeof AdminAssetsRoute
   '/admin/donations': typeof AdminDonationsRoute
   '/admin/downloads': typeof AdminDownloadsRoute
+  '/admin/game-accounts': typeof AdminGameAccountsRoute
   '/admin/ip-bans': typeof AdminIpBansRoute
   '/admin/logs': typeof AdminLogsRoute
   '/admin/modules': typeof AdminModulesRoute
@@ -482,6 +489,7 @@ export interface FileRoutesByTo {
   '/admin/assets': typeof AdminAssetsRoute
   '/admin/donations': typeof AdminDonationsRoute
   '/admin/downloads': typeof AdminDownloadsRoute
+  '/admin/game-accounts': typeof AdminGameAccountsRoute
   '/admin/ip-bans': typeof AdminIpBansRoute
   '/admin/logs': typeof AdminLogsRoute
   '/admin/modules': typeof AdminModulesRoute
@@ -549,6 +557,7 @@ export interface FileRoutesById {
   '/admin/assets': typeof AdminAssetsRoute
   '/admin/donations': typeof AdminDonationsRoute
   '/admin/downloads': typeof AdminDownloadsRoute
+  '/admin/game-accounts': typeof AdminGameAccountsRoute
   '/admin/ip-bans': typeof AdminIpBansRoute
   '/admin/logs': typeof AdminLogsRoute
   '/admin/modules': typeof AdminModulesRoute
@@ -617,6 +626,7 @@ export interface FileRouteTypes {
     | '/admin/assets'
     | '/admin/donations'
     | '/admin/downloads'
+    | '/admin/game-accounts'
     | '/admin/ip-bans'
     | '/admin/logs'
     | '/admin/modules'
@@ -680,6 +690,7 @@ export interface FileRouteTypes {
     | '/admin/assets'
     | '/admin/donations'
     | '/admin/downloads'
+    | '/admin/game-accounts'
     | '/admin/ip-bans'
     | '/admin/logs'
     | '/admin/modules'
@@ -746,6 +757,7 @@ export interface FileRouteTypes {
     | '/admin/assets'
     | '/admin/donations'
     | '/admin/downloads'
+    | '/admin/game-accounts'
     | '/admin/ip-bans'
     | '/admin/logs'
     | '/admin/modules'
@@ -985,6 +997,13 @@ declare module '@tanstack/react-router' {
       path: '/downloads'
       fullPath: '/admin/downloads'
       preLoaderRoute: typeof AdminDownloadsRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/game-accounts': {
+      id: '/admin/game-accounts'
+      path: '/game-accounts'
+      fullPath: '/admin/game-accounts'
+      preLoaderRoute: typeof AdminGameAccountsRouteImport
       parentRoute: typeof AdminRouteRoute
     }
     '/admin/ip-bans': {
@@ -1276,6 +1295,7 @@ interface AdminRouteRouteChildren {
   AdminAssetsRoute: typeof AdminAssetsRoute
   AdminDonationsRoute: typeof AdminDonationsRoute
   AdminDownloadsRoute: typeof AdminDownloadsRoute
+  AdminGameAccountsRoute: typeof AdminGameAccountsRoute
   AdminIpBansRoute: typeof AdminIpBansRoute
   AdminLogsRoute: typeof AdminLogsRoute
   AdminModulesRoute: typeof AdminModulesRoute
@@ -1302,6 +1322,7 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminAssetsRoute: AdminAssetsRoute,
   AdminDonationsRoute: AdminDonationsRoute,
   AdminDownloadsRoute: AdminDownloadsRoute,
+  AdminGameAccountsRoute: AdminGameAccountsRoute,
   AdminIpBansRoute: AdminIpBansRoute,
   AdminLogsRoute: AdminLogsRoute,
   AdminModulesRoute: AdminModulesRoute,

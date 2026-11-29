@@ -723,6 +723,8 @@ fn routes() -> utoipa_axum::router::OpenApiRouter<AppState> {
         .routes(routes!(admin::set_roles))
         .routes(routes!(admin::ban))
         .routes(routes!(admin::unban))
+        .routes(routes!(admin::game_search))
+        .routes(routes!(admin::set_game_group))
         .routes(routes!(odinguard::flags))
         .routes(routes!(odinguard::clear_flag))
         .routes(routes!(odinguard::account))

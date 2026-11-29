@@ -108,6 +108,11 @@ data = { source = "git", url = "https://github.com/rathena/rathena", branch = "m
 status = { login = "203.0.113.5:6900", char = "203.0.113.5:6121", map = "203.0.113.5:5121" }
 # Time zone of the game server (WoE times are its local time); default UTC.
 # timezone = "Europe/Berlin"
+# Web role -> game group (login.group_id). When the roles of a master account change, its game accounts here follow
+# (needs the write user). Groups that no role stands for are left alone. Staff can also set groups by hand
+# (permission game.groups). `groups` only names the numbers in the staff pages.
+# role_groups = { admin = 99, gm = 40 }
+# groups = [{ id = 0, name = "Player" }, { id = 40, name = "Event Manager" }, { id = 99, name = "Supreme Admin" }]
 
 # Public pages (defaults shown).
 # [public]

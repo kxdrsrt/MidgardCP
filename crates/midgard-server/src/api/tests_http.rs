@@ -10092,6 +10092,159 @@ async fn confirming_the_address_signs_the_person_in() {
     env.drop().await;
 }
 
+#[tokio::test]
+async fn game_groups_follow_the_web_roles_and_can_be_set_by_hand() {
+    let Some(env) = Env::with_realm(
+        "role_groups = { admin = 99, gm = 40 }\ngroups = [{ id = 99, name = \"Supreme Admin\" }]",
+    )
+    .await
+    else {
+        return;
+    };
+    let md5 = midgard_rathena::password::hash(midgard_core::PasswordScheme::Md5, "gamepass1");
+    sqlx::raw_sql(AssertSqlSafe(format!(
+        "INSERT INTO `login` (`account_id`, `userid`, `user_pass`, `sex`, `email`, `group_id`) VALUES
+           (2000001, 'pgame', '{md5}', 'M', 'a@b.c', 0), (2000002, 'loose', '{md5}', 'M', 'a@b.c', 0);"
+    )))
+    .execute(&env.my)
+    .await
+    .unwrap();
+    let mut root = admin_client(&env).await;
+    root.enroll_totp().await;
+    let mut pia = env
+        .signup("p@cp.test", "Pia", "pia password 12", true)
+        .await;
+    let (s, _) = pia
+        .post(
+            "/me/realms/hr/game-accounts/link",
+            json!({ "userid": "pgame", "password": "gamepass1" }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK);
+    let pia_id = account_id(&env, "p@cp.test").await;
+    let group = |id: u32| {
+        let my = env.my.clone();
+        async move {
+            sqlx::query_scalar::<_, i64>(
+                "SELECT CAST(`group_id` AS SIGNED) FROM `login` WHERE `account_id` = ?",
+            )
+            .bind(id)
+            .fetch_one(&my)
+            .await
+            .unwrap()
+        }
+    };
+    async fn roles(root: &mut Client, id: &str, roles: Value) {
+        let csrf = root.csrf.clone().unwrap();
+        let (s, b) = root
+            .send(
+                Method::PUT,
+                &format!("/admin/accounts/{id}/roles"),
+                Some(json!({ "roles": roles, "reason": "test" })),
+                &[("x-csrf-token", &csrf)],
+            )
+            .await;
+        assert_eq!(s, StatusCode::NO_CONTENT, "{b}");
+    }
+
+    // A role moves the game account along, up and down.
+    roles(&mut root, &pia_id, json!(["gm"])).await;
+    assert_eq!(group(2000001).await, 40);
+    let (_, d) = root.get(&format!("/admin/accounts/{pia_id}")).await;
+    assert_eq!(d["game"][0]["expected_group"], 40, "{d}");
+    assert_eq!(d["game"][0]["groups"][0]["name"], "Supreme Admin");
+    roles(&mut root, &pia_id, json!(["admin"])).await;
+    assert_eq!(group(2000001).await, 99);
+    roles(&mut root, &pia_id, json!(["gm"])).await;
+    assert_eq!(group(2000001).await, 40, "taking a role lowers the group");
+    roles(&mut root, &pia_id, json!([])).await;
+    assert_eq!(group(2000001).await, 0);
+
+    // A group that no role stands for is not touched.
+    let csrf = root.csrf.clone().unwrap();
+    let put = |gid: i64, why: &str| json!({ "group_id": gid, "reason": why });
+    let (s, _) = root
+        .send(
+            Method::PUT,
+            "/admin/realms/hr/game-accounts/2000001/group",
+            Some(put(97, "developer")),
+            &[("x-csrf-token", &csrf)],
+        )
+        .await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    assert_eq!(group(2000001).await, 97);
+    roles(&mut root, &pia_id, json!(["gm"])).await;
+    assert_eq!(group(2000001).await, 97);
+    roles(&mut root, &pia_id, json!([])).await;
+    assert_eq!(group(2000001).await, 97);
+
+    // By hand: a reason is needed, the range is checked, an unknown account is not found.
+    for (gid, why, id, want) in [
+        (5, "", 2000001, StatusCode::UNPROCESSABLE_ENTITY),
+        (
+            -1,
+            "valid reason",
+            2000001,
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+        (
+            10000,
+            "valid reason",
+            2000001,
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+        (5, "valid reason", 2999999, StatusCode::NOT_FOUND),
+    ] {
+        let (s, _) = root
+            .send(
+                Method::PUT,
+                &format!("/admin/realms/hr/game-accounts/{id}/group"),
+                Some(put(gid, why)),
+                &[("x-csrf-token", &csrf)],
+            )
+            .await;
+        assert_eq!(s, want, "{gid} {why} {id}");
+    }
+    let audited: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM audit_log WHERE action IN ('admin.game_group_changed', 'admin.game_group_synced')",
+    )
+    .fetch_one(&env.pg)
+    .await
+    .unwrap();
+    assert!(audited >= 5, "{audited}");
+
+    // Search finds linked and loose accounts.
+    let (s, found) = root.get("/admin/realms/hr/game-accounts?q=pgam").await;
+    assert_eq!(s, StatusCode::OK, "{found}");
+    assert_eq!(found["accounts"][0]["owner_name"], "Piax");
+    assert_eq!(found["accounts"][0]["group_id"], 97);
+    let (_, found) = root.get("/admin/realms/hr/game-accounts?q=2000002").await;
+    assert_eq!(found["accounts"][0]["userid"], "loose");
+    assert!(found["accounts"][0]["owner"].is_null());
+
+    // Staff without the permission cannot change groups (the admin role has `*`, a GM does not).
+    let mut gina = env
+        .signup("g@cp.test", "Gina", "gina password 1", true)
+        .await;
+    let gina_id = account_id(&env, "g@cp.test").await;
+    roles(&mut root, &gina_id, json!(["gm"])).await;
+    gina.enroll_totp().await;
+    let gcsrf = gina.csrf.clone().unwrap();
+    let (s, b) = gina
+        .send(
+            Method::PUT,
+            "/admin/realms/hr/game-accounts/2000002/group",
+            Some(put(5, "valid reason")),
+            &[("x-csrf-token", &gcsrf)],
+        )
+        .await;
+    assert_eq!(
+        (s, b["code"].as_str()),
+        (StatusCode::FORBIDDEN, Some("missing_permission"))
+    );
+    env.drop().await;
+}
+
 async fn put_preferences(c: &mut Client, body: Value) -> (StatusCode, Value) {
     let csrf = c.csrf.clone().unwrap();
     let origin = c.origin.clone();

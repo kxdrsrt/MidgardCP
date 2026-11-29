@@ -100,6 +100,7 @@ pub const PERMISSIONS: &[&str] = &[
     "accounts.delete",
     "roles.manage",
     "game.ban",
+    "game.groups",
     "ip.ban",
     "news.manage",
     "pages.manage",

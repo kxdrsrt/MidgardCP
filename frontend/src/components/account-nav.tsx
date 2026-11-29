@@ -78,6 +78,7 @@ export function AccountNav() {
     ? [
         { to: '/admin', label: t('admin.overview'), icon: LayoutDashboard, exact: true },
         { to: '/admin/accounts', label: t('admin.accounts'), icon: Users },
+        ...(can(me, 'accounts.view') ? [{ to: '/admin/game-accounts', label: t('admin.gameAccounts'), icon: Gamepad2 }] : []),
         ...(can(me, 'site.manage')
           ? [
               { to: '/admin/site', label: t('site.title'), icon: Globe },

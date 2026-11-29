@@ -322,6 +322,7 @@ pub async fn provision(
             }
         }
     }
+    crate::api::admin::sync_role_groups(st, account_id, false, None).await;
 }
 
 /// The id the next game account of this master account gets in a realm: the lowest free one of its block of three

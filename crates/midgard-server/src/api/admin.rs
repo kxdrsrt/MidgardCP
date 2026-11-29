@@ -297,7 +297,35 @@ pub struct GameAccountStaffView {
     unban_time: Option<String>,
     last_login: Option<String>,
     last_ip: Option<String>,
+    /// The group the web roles of the owner stand for in this realm (`role_groups`); `None` = not managed.
+    expected_group: Option<i32>,
+    /// Names for group numbers (`groups` of the realm), for the picker.
+    groups: Vec<GroupChoice>,
     characters: Vec<StaffCharView>,
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct GroupChoice {
+    id: i32,
+    name: String,
+}
+
+fn group_choices(cfg: &midgard_core::RealmConfig) -> Vec<GroupChoice> {
+    cfg.groups
+        .iter()
+        .map(|g| GroupChoice {
+            id: g.id,
+            name: g.name.clone(),
+        })
+        .collect()
+}
+
+/// The group a set of web roles stands for in a realm: the highest of the mapped ones.
+pub(crate) fn wanted_group(cfg: &midgard_core::RealmConfig, roles: &[String]) -> Option<i32> {
+    roles
+        .iter()
+        .filter_map(|r| cfg.role_groups.get(r).copied())
+        .max()
 }
 
 #[derive(Serialize, ToSchema)]
@@ -360,6 +388,15 @@ pub(crate) async fn account_detail(st: &AppState, id: Uuid) -> ApiResult<Account
         .ok_or_else(ApiError::not_found)?;
     let now = OffsetDateTime::now_utc().unix_timestamp();
     let mut games = Vec::new();
+    let expected = |realm: &str| {
+        st.api
+            .config
+            .realms
+            .iter()
+            .find(|c| c.id == realm)
+            .map(|c| (wanted_group(c, &a.roles), group_choices(c)))
+            .unwrap_or_default()
+    };
     for link in midgard_store::accounts::all_links(&st.pg, id).await? {
         let info = match st.api.realms.get(&link.realm_id) {
             Some(p) => game::game_account(&p.read, link.game_account_id as u32)
@@ -371,6 +408,7 @@ pub(crate) async fn account_detail(st: &AppState, id: Uuid) -> ApiResult<Account
         games.push(match info {
             Some(g) => {
                 let (standing, until) = standing(&g, now);
+                let (expected_group, groups) = expected(&link.realm_id);
                 GameAccountStaffView {
                     realm: link.realm_id,
                     account_id: g.account_id,
@@ -380,6 +418,8 @@ pub(crate) async fn account_detail(st: &AppState, id: Uuid) -> ApiResult<Account
                     unban_time: until,
                     last_login: g.last_login.clone(),
                     last_ip: Some(g.last_ip.clone()),
+                    expected_group,
+                    groups,
                     characters: g
                         .characters
                         .iter()
@@ -402,6 +442,8 @@ pub(crate) async fn account_detail(st: &AppState, id: Uuid) -> ApiResult<Account
                 unban_time: None,
                 last_login: None,
                 last_ip: None,
+                expected_group: None,
+                groups: Vec::new(),
                 characters: Vec::new(),
             },
         });
@@ -564,6 +606,7 @@ pub async fn set_roles(
         return Err(ApiError::conflict("last_admin"));
     }
     roles::set_roles(&st.pg, id, &wanted, s.auth.account.id).await?;
+    sync_role_groups(&st, id, true, Some(s.auth.account.id)).await;
     audit(
         &st,
         &s,
@@ -578,6 +621,210 @@ pub async fn set_roles(
 }
 
 // ---------- game accounts ----------
+
+/// Brings the game groups of a master account in line with its web roles in the realms that have `role_groups`:
+/// an account below the wanted group is raised to it. With `demote` (the roles just changed) one that sits on a mapped
+/// group it no longer earns goes down to the wanted group, or to 0 when no role is mapped any more. Groups set by hand
+/// that no role stands for are left alone. Failures are logged; the roles are already saved.
+pub(crate) async fn sync_role_groups(
+    st: &AppState,
+    account_id: Uuid,
+    demote: bool,
+    actor: Option<Uuid>,
+) {
+    let Ok(Some(account)) = staff::account(&st.pg, account_id).await else {
+        return;
+    };
+    let Ok(links) = midgard_store::accounts::all_links(&st.pg, account_id).await else {
+        return;
+    };
+    for cfg in st
+        .api
+        .config
+        .realms
+        .iter()
+        .filter(|c| !c.role_groups.is_empty())
+    {
+        let Some(pools) = st.api.realms.get(&cfg.id) else {
+            continue;
+        };
+        let Some(write) = pools.write.as_ref() else {
+            continue;
+        };
+        let wanted = wanted_group(cfg, &account.roles);
+        for link in links.iter().filter(|l| l.realm_id == cfg.id) {
+            let id = link.game_account_id as u32;
+            let Ok(Some(info)) = game::game_account(&pools.read, id).await else {
+                continue;
+            };
+            let current = info.group_id;
+            let mapped = cfg.role_groups.values().any(|g| *g == current);
+            let target = match wanted {
+                Some(w) if current < w => Some(w),
+                Some(w) if demote && current > w && mapped => Some(w),
+                None if demote && current != 0 && mapped => Some(0),
+                _ => None,
+            };
+            let Some(to) = target else { continue };
+            match game::set_group(write, id, to).await {
+                Ok(_) => {
+                    let _ = midgard_store::accounts::audit(
+                        &st.pg,
+                        actor,
+                        "admin.game_group_synced",
+                        Some(&id.to_string()),
+                        Some(&cfg.id),
+                        None,
+                        json!({ "from": current, "to": to, "roles": account.roles }),
+                    )
+                    .await;
+                }
+                Err(e) => {
+                    tracing::warn!(realm = %cfg.id, account_id = id, error = %e, "game group not synced")
+                }
+            }
+        }
+    }
+}
+
+#[derive(Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct GameSearchQuery {
+    /// Part of the game user name, or a game account id; empty = the newest accounts.
+    q: Option<String>,
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct GameAccountRowView {
+    account_id: u32,
+    userid: String,
+    group_id: i32,
+    /// `blocked` for a permanent ban, otherwise `ok`.
+    standing: String,
+    last_login: Option<String>,
+    /// The master account that owns it, if linked.
+    owner: Option<String>,
+    owner_name: Option<String>,
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct GameAccountSearch {
+    groups: Vec<GroupChoice>,
+    accounts: Vec<GameAccountRowView>,
+}
+
+/// Searches the game accounts of a realm, linked or not (at most 50).
+#[utoipa::path(get, path = "/admin/realms/{realm}/game-accounts", tag = "admin",
+    params(("realm" = String, Path, description = "Realm id"), GameSearchQuery),
+    responses((status = OK, body = GameAccountSearch, description = "Success"),
+        (status = UNAUTHORIZED, body = Problem, content_type = ERR, description = "Not signed in"),
+        (status = FORBIDDEN, body = Problem, content_type = ERR, description = "Missing permission"),
+        (status = NOT_FOUND, body = Problem, content_type = ERR, description = "Unknown realm"),
+        (status = SERVICE_UNAVAILABLE, body = Problem, content_type = ERR, description = "Realm database not reachable")))]
+pub async fn game_search(
+    State(st): State<AppState>,
+    s: Staff,
+    Path(realm_id): Path<String>,
+    Query(q): Query<GameSearchQuery>,
+) -> ApiResult<Json<GameAccountSearch>> {
+    s.need("accounts.view")?;
+    let q = q.q.unwrap_or_default();
+    if q.chars().count() > 100 {
+        return Err(ApiError::bad("query_too_long"));
+    }
+    let (cfg, pools) = realm(&st, &realm_id)?;
+    let rows = game::search(&pools.read, &q, 50)
+        .await
+        .map_err(|_| ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "realm_unavailable"))?;
+    let mut accounts = Vec::new();
+    for r in rows {
+        let owner = staff::owner_of(&st.pg, &realm_id, r.account_id as i32).await?;
+        let owner_name = match owner {
+            Some(o) => staff::account(&st.pg, o).await?.map(|a| a.display_name),
+            None => None,
+        };
+        accounts.push(GameAccountRowView {
+            account_id: r.account_id,
+            userid: r.userid,
+            group_id: r.group_id,
+            standing: if r.state == game::STATE_BLOCKED {
+                "blocked".into()
+            } else {
+                "ok".into()
+            },
+            last_login: r.last_login,
+            owner: owner.map(|o| o.to_string()),
+            owner_name,
+        });
+    }
+    Ok(Json(GameAccountSearch {
+        groups: group_choices(cfg),
+        accounts,
+    }))
+}
+
+#[derive(Deserialize, ToSchema)]
+pub struct GroupBody {
+    /// rAthena group id, 0 to 9999.
+    group_id: i32,
+    reason: String,
+}
+
+/// Sets the group of a game account (counts at its next login). Groups from `gm_group_min` up (and taking an
+/// account out of one) need an administrator.
+#[utoipa::path(put, path = "/admin/realms/{realm}/game-accounts/{account_id}/group", tag = "admin",
+    params(("realm" = String, Path, description = "Realm id"), ("account_id" = u32, Path, description = "Game account id")),
+    request_body = GroupBody,
+    responses((status = NO_CONTENT, description = "Done"),
+        (status = UNAUTHORIZED, body = Problem, content_type = ERR, description = "Not signed in"),
+        (status = FORBIDDEN, body = Problem, content_type = ERR, description = "Missing permission or rank"),
+        (status = NOT_FOUND, body = Problem, content_type = ERR, description = "Not found"),
+        (status = UNPROCESSABLE_ENTITY, body = Problem, content_type = ERR, description = "Reason missing or group out of range"),
+        (status = SERVICE_UNAVAILABLE, body = Problem, content_type = ERR, description = "Realm database not reachable or read-only")))]
+pub async fn set_game_group(
+    State(st): State<AppState>,
+    ip: ClientIp,
+    s: Staff,
+    Path((realm_id, account_id)): Path<(String, u32)>,
+    Json(b): Json<GroupBody>,
+) -> ApiResult<StatusCode> {
+    s.need("game.groups")?;
+    let why = reason(&b.reason)?;
+    if !(0..=9999).contains(&b.group_id) {
+        return Err(ApiError::bad("group_invalid"));
+    }
+    let (cfg, pools) = realm(&st, &realm_id)?;
+    let info = game::game_account(&pools.read, account_id)
+        .await
+        .map_err(|_| ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "realm_unavailable"))?
+        .ok_or_else(ApiError::not_found)?;
+    if !s.is_super() {
+        if info.group_id >= cfg.gm_group_min || b.group_id >= cfg.gm_group_min {
+            return Err(ApiError::forbidden("rank_too_low"));
+        }
+        if let Some(owner) = staff::owner_of(&st.pg, &realm_id, account_id as i32).await? {
+            s.may_act_on(&st, owner).await?;
+        }
+    }
+    let w = write_pool(&st, &realm_id)?;
+    if !game::set_group(w, account_id, b.group_id)
+        .await
+        .map_err(|_| ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "realm_unavailable"))?
+    {
+        return Err(ApiError::not_found());
+    }
+    audit(
+        &st,
+        &s,
+        "admin.game_group_changed",
+        &account_id.to_string(),
+        Some(&realm_id),
+        ip,
+        json!({ "reason": why, "from": info.group_id, "to": b.group_id, "userid": info.userid }),
+    )
+    .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
 
 #[derive(Deserialize, ToSchema)]
 pub struct BanBody {

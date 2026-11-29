@@ -4,6 +4,7 @@ import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AuditList } from '@/components/admin/audit-list'
+import { GroupControl, groupLabel } from '@/components/admin/group-control'
 import { Loading } from '@/components/loading'
 import { FormError, Notice } from '@/components/form'
 import { Badge } from '@/components/ui/badge'
@@ -116,7 +117,7 @@ function AccountPage() {
         <Card key={`${g.realm}:${g.account_id}`}>
           <CardHeader>
             <CardTitle className="text-base">
-              {g.userid} <span className="text-sm font-normal text-muted-foreground">· {g.realm} · #{g.account_id} · {t('admin.group')} {g.group_id}</span>
+              {g.userid} <span className="text-sm font-normal text-muted-foreground">· {g.realm} · #{g.account_id} · {t('admin.group')} {groupLabel(g.groups, g.group_id)}</span>
             </CardTitle>
           </CardHeader>
           <CardContent className="grid gap-3 text-sm">
@@ -140,6 +141,23 @@ function AccountPage() {
                 <li key={c.name}>{c.name} · {c.class_name} · {c.base_level}{c.online && <Badge className="ml-2 bg-success text-background">{t('games.online')}</Badge>}</li>
               ))}
             </ul>
+            {can(me, 'game.groups') && g.standing !== 'unknown' && (
+              <GroupControl
+                key={`${g.realm}:${g.account_id}:${g.group_id}`}
+                realm={g.realm}
+                accountId={g.account_id}
+                group={g.group_id}
+                groups={g.groups}
+                expected={g.expected_group}
+                reason={reason}
+                onChanged={(m) => {
+                  setError(null)
+                  setDone(m)
+                  void qc.invalidateQueries({ queryKey: ['admin-account', id] })
+                }}
+                onError={setError}
+              />
+            )}
             {!own && can(me, 'game.ban') && g.standing !== 'unknown' && (
               <div className="flex flex-wrap gap-2">
                 {[1, 7, 30].map((d) => (
