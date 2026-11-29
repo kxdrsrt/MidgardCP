@@ -9,6 +9,19 @@ import { blobToDataUrl } from '@/lib/avatar-image'
 const GAME_NAME = /^[A-Za-z0-9_]{4,23}$/
 const GAME_PASSWORD = /^[\x21-\x7e]{4,23}$/
 
+/**
+ * The master name or password may be fine for the site but not for the game: then the game part is a must.
+ * Not while the master value itself is too short (3 characters for the name, 4 for the password): the server's
+ * answer to that is the useful one, and a game name would not help.
+ */
+export function gameMustDiffer(username: string, password: string) {
+  const name = username.trim()
+  return {
+    name: name.length >= 3 && !GAME_NAME.test(name),
+    password: password.length >= 4 && !GAME_PASSWORD.test(password),
+  }
+}
+
 /** What the sign-up pages ask for besides the e-mail address: the master account's name and password. */
 export function useMasterFields(initialName = '') {
   const [username, setUsername] = useState(initialName)
@@ -17,9 +30,7 @@ export function useMasterFields(initialName = '') {
   const [avatar, setAvatar] = useState<string | null>(null)
   const [gameUsername, setGameUsername] = useState('')
   const [gamePassword, setGamePassword] = useState('')
-  // The master name or password may be fine for the site but not for the game: then the game part is a must.
-  const mustName = username.trim() !== '' && !GAME_NAME.test(username.trim())
-  const mustPassword = password !== '' && !GAME_PASSWORD.test(password)
+  const { name: mustName, password: mustPassword } = gameMustDiffer(username, password)
   const mustSeparate = mustName || mustPassword
   const showGame = separate || mustSeparate
   return {
