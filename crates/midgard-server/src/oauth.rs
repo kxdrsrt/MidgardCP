@@ -458,7 +458,7 @@ async fn finish(
     flow: Flow,
     id: Identity,
 ) -> crate::api::ApiResult<Response> {
-    let owner = identity::account_for(
+    let mut owner = identity::account_for(
         &st.pg,
         id.provider,
         &id.subject,
@@ -466,6 +466,9 @@ async fn finish(
         id.name.as_deref(),
     )
     .await?;
+    if owner.is_none() && flow.purpose == Purpose::Login {
+        owner = link_by_verified_email(st, ip, &id).await?;
+    }
     match flow.purpose {
         Purpose::Reauth => {
             let Some(s) = current_session(st, &jar).await else {
@@ -576,6 +579,59 @@ async fn finish(
                 .into_response())
         }
     }
+}
+
+/// `[oauth] link_verified_email`: the provider vouches for an address that belongs to an existing, confirmed web
+/// account, so the identity is linked to it. Never for an account whose own address is unconfirmed (somebody could have
+/// made it with another person's address and planted a way in), a locked one, or one that has an identity of this
+/// provider already (then the person must decide in the account's security page).
+async fn link_by_verified_email(
+    st: &AppState,
+    ip: ClientIp,
+    id: &Identity,
+) -> crate::api::ApiResult<Option<Uuid>> {
+    if !st.api.config.oauth.link_verified_email || !id.email_verified {
+        return Ok(None);
+    }
+    let Some(email) = id
+        .email
+        .as_deref()
+        .and_then(|e| crate::api::check_email(e).ok())
+        .map(|e| e.to_ascii_lowercase())
+    else {
+        return Ok(None);
+    };
+    let Some(account) = accounts::by_email(&st.pg, &email).await? else {
+        return Ok(None);
+    };
+    if !account.email_verified || account.status != "active" {
+        return Ok(None);
+    }
+    if !matches!(
+        identity::link(
+            &st.pg,
+            account.id,
+            id.provider,
+            &id.subject,
+            id.email.as_deref(),
+            id.name.as_deref(),
+        )
+        .await?,
+        identity::Linked::Done
+    ) {
+        return Ok(None);
+    }
+    crate::api::auth::audit_bg(
+        st,
+        Some(account.id),
+        "account.identity_linked",
+        ip,
+        json!({ "provider": id.provider, "via": "verified_email" }),
+    );
+    if id.provider == "discord" {
+        crate::api::donor_roles::nudge(st);
+    }
+    Ok(Some(account.id))
 }
 
 pub fn notify_registration(st: &AppState, account_id: Uuid, name: &str) {

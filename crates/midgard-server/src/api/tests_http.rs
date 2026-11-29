@@ -12235,3 +12235,68 @@ async fn a_realm_that_is_down_neither_blocks_sign_up_nor_loses_its_game_account(
     assert_eq!(links, 1);
     env.drop().await;
 }
+
+#[tokio::test]
+async fn a_provider_address_can_sign_in_to_the_account_with_that_address() {
+    let (base, idp) = mock_idp().await;
+    let dir = tempfile::tempdir().unwrap();
+    let google = dir.path().join("g");
+    std::fs::write(&google, "g00gle").unwrap();
+    let extra = format!(
+        "[oauth]\nlink_verified_email = true\n\
+         [oauth.google]\nclient_id = \"g1\"\nclient_secret_file = \"{}\"\nendpoint_base = \"{base}\"\n",
+        google.display()
+    );
+    let Some(env) = Env::with_toml(&extra, "").await else {
+        return;
+    };
+    let set = |email: &str, verified: bool, sub: &str| {
+        idp.lock().unwrap().claims = json!({ "iss": "https://accounts.google.com", "aud": "g1", "sub": sub, "email": email, "email_verified": verified, "name": "G", "exp": 4102444800u64 });
+    };
+    let _anna = env
+        .signup("anna@cp.test", "Anna", "anna password 1", true)
+        .await;
+    let _bob = env
+        .signup("bob@cp.test", "Bob_x", "bob password 1", false)
+        .await;
+
+    // The provider does not vouch for the address: nothing is linked.
+    set("anna@cp.test", false, "g-1");
+    let to = Browser::new().sign_in(&env, &idp, "google", "login").await;
+    assert!(
+        !to.starts_with("/me"),
+        "an unconfirmed provider address does not sign in: {to}"
+    );
+
+    // An address the provider confirmed signs in to the account that has it, and the identity is linked.
+    set("anna@cp.test", true, "g-1");
+    let mut b = Browser::new();
+    assert_eq!(b.sign_in(&env, &idp, "google", "login").await, "/me");
+    assert_eq!(b.session(&env).await["account"]["email"], "anna@cp.test");
+    assert_eq!(
+        Browser::new().sign_in(&env, &idp, "google", "login").await,
+        "/me",
+        "the next time the identity itself is found"
+    );
+    let linked: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM account_identity WHERE provider = 'google' AND subject = 'g-1'",
+    )
+    .fetch_one(&env.pg)
+    .await
+    .unwrap();
+    assert_eq!(linked, 1);
+
+    // Another Google identity with Anna's address: she has Google linked already, so she decides under Security.
+    set("anna@cp.test", true, "g-2");
+    assert_eq!(
+        Browser::new().sign_in(&env, &idp, "google", "login").await,
+        "/login?oauth_error=account_exists&provider=google"
+    );
+    // An account whose own address is unconfirmed is never taken over this way.
+    set("bob@cp.test", true, "g-3");
+    assert_eq!(
+        Browser::new().sign_in(&env, &idp, "google", "login").await,
+        "/login?oauth_error=account_exists&provider=google"
+    );
+    env.drop().await;
+}

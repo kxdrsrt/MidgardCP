@@ -230,6 +230,11 @@ impl StripeConfig {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct OAuthConfig {
+    /// A provider sign-in whose address the provider has confirmed signs in to the existing web account with that
+    /// (confirmed) address, and links the identity to it. Off by default: identities are then found only by provider
+    /// and subject, and an address that has an account already asks to sign in there first and link under Security.
+    #[serde(default)]
+    pub link_verified_email: bool,
     pub discord: Option<DiscordOAuth>,
     pub google: Option<OAuthClient>,
     pub apple: Option<AppleOAuth>,

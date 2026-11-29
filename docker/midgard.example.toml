@@ -48,6 +48,9 @@ from = "My Server <noreply@example.org>"
 
 # Sign in with other accounts (optional; each block turns one button on). In every provider's console the redirect
 # URL is {public_url}/oauth/<name>/callback, e.g. https://cp.example.org/oauth/discord/callback.
+# [oauth]
+# link_verified_email = true                 # an address the provider confirmed signs in to the (confirmed) account with it
+#
 # [oauth.discord]                            # discord.com/developers/applications → OAuth2
 # client_id = "123456789012345678"
 # client_secret_env = "DISCORD_CLIENT_SECRET"

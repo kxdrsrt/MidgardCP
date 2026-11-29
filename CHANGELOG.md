@@ -8,6 +8,7 @@ changes; they are always listed under **Breaking**.
 
 ### Added
 
+- `[oauth] link_verified_email` (default off): a provider sign-in whose address the provider confirmed signs in to the web account with the same confirmed address and links the identity to it, instead of asking to sign in there first (`account_exists`). Not for an account with an unconfirmed address, a locked one, or one that has an identity of that provider already; 2FA still applies.
 - Passwords may be short: the master account needs 4 characters (was 10), a game account password 4–23 printable ASCII characters (was 6–23). No composition rules. The login server checks its own minimum (`password_min_length`) only for accounts made in the game, not for those the control panel makes.
 - Realm option `online_hides_gm` (default `true`): `false` counts and lists administrators in "who is online" and the player count too, for a server before launch (testers are administrators) or one where the staff play like everybody. Rankings and the ban protection keep using `gm_group_min`.
 - `scripts/animate-banner.py`: an animated WebP banner (or logo) from a transparent logo; the server serves a hand-placed `hero-<n>.webp`. Nav icons before the main menu entries. Documentation of the look options in `docs/09-deployment.md` §4c.

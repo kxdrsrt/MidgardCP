@@ -70,7 +70,10 @@ SameSite „behoben“), GHSA-xvqv-25vf-88g4 (Stored XSS über Shop-Namen), Issu
   zurück, nie mit Anbieter-Details.
 - **Konto-Zuordnung:** Identitäten werden **nur** über (Anbieter, Subjekt) gefunden, nie über die E-Mail. Eine neue
   Identität, deren bestätigte Adresse schon ein Konto hat, wird **nicht** automatisch verknüpft
-  (`account_exists`: erst dort anmelden, dann unter Sicherheit verknüpfen). Neue bestätigte Adresse → Konto ohne
+  (`account_exists`: erst dort anmelden, dann unter Sicherheit verknüpfen), es sei denn `[oauth] link_verified_email = true`:
+  dann meldet eine vom Anbieter bestätigte Adresse am Konto mit **derselben bestätigten** Adresse an und verknüpft die Identität
+  (nie bei unbestätigter Konto-Adresse, gesperrtem Konto oder wenn das Konto schon eine Identität dieses Anbieters hat;
+  2FA bleibt Pflicht). Neue bestätigte Adresse → Konto ohne
   Passwort, angemeldet. **Ohne bestätigte Adresse** (Steam, unbestätigte Discord-Adresse) wird die Adresse abgefragt
   und das Konto erst angelegt, wenn Link oder Code aus der Mail benutzt werden. Die Identität wird dabei **nur** verknüpft,
   wenn das im Browser geschieht, der die Registrierung begonnen hat (Cookie `midgard_signup_bind`, in der Datenbank nur
