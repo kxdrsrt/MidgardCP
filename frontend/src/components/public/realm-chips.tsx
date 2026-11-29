@@ -34,17 +34,19 @@ export function RealmChips({ className }: { className?: string }) {
         const active = switchable && realm?.id === s.id
         const body = (
           <>
-            <span className="font-medium">{short}</span>
-            <span className="flex gap-0.5" aria-hidden>
-              {servers.map((x, i) => (
-                <span key={i} className={cn('size-1.5 rounded-full', x ? (x.up ? 'bg-success' : 'bg-destructive') : tone.unknown)} />
-              ))}
+            <span className="flex items-center gap-1.5">
+              <span className="font-medium">{short}</span>
+              <span className="flex gap-0.5" aria-hidden>
+                {servers.map((x, i) => (
+                  <span key={i} className={cn('size-1.5 rounded-full', x ? (x.up ? 'bg-success' : 'bg-destructive') : tone.unknown)} />
+                ))}
+              </span>
             </span>
-            <span className="tabular-nums text-muted-foreground">{f.num(s.players)}</span>
+            <span className="tabular-nums text-[0.7rem] leading-none text-muted-foreground">{f.num(s.players)}</span>
           </>
         )
         const cls = cn(
-          'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs whitespace-nowrap outline-none transition-colors',
+          'inline-flex h-10 shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl border px-2.5 text-xs whitespace-nowrap outline-none transition-colors',
           active ? 'border-accent-ink/50 bg-accent/40' : 'border-transparent',
           switchable && 'hover:bg-accent/30 focus-visible:ring-[3px] focus-visible:ring-ring/50',
         )

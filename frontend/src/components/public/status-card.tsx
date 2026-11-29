@@ -1,6 +1,8 @@
+import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { type RealmStatus, useFormat, useHistory } from '@/lib/public'
+import { selectRealm } from '@/lib/realm'
 import { type RealmFacts, useRate } from '@/lib/site'
 import { cn } from '@/lib/utils'
 
@@ -68,10 +70,19 @@ export function StatusCard({ status, facts }: { status: RealmStatus; facts?: Rea
   const { t } = useTranslation()
   const f = useFormat()
   return (
-    <Card>
+    <Card className="relative transition-colors hover:border-accent-ink/50">
       <CardHeader className="flex flex-row items-start justify-between gap-4">
         <div className="grid gap-1">
-          <CardTitle className="text-lg">{status.name}</CardTitle>
+          {/* The whole card is the link (the overlay), so a click anywhere opens the list of players of this realm. */}
+          <CardTitle className="text-lg">
+            <Link
+              to="/online"
+              onClick={() => selectRealm(status.id)}
+              className="outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50"
+            >
+              {status.name}
+            </Link>
+          </CardTitle>
           {facts?.mode && <span className="text-xs text-muted-foreground">{t(`site.mode.${facts.mode}`)}</span>}
         </div>
         <StateBadge state={status.state} />

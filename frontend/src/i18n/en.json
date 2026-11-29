@@ -13,13 +13,13 @@
     "dark": "Dark",
     "light": "Light",
     "system": "Automatic",
-    "online": "Online",
+    "online": "Who's Online",
     "rankings": "Rankings & WoE",
     "characters": "Characters",
     "admin": "Staff",
     "news": "News",
     "downloads": "Download",
-    "database": "Database",
+    "database": "DB",
     "market": "Market",
     "inbox": "Inbox",
     "attendance": "Daily",
@@ -30,7 +30,8 @@
     "donate": "Donate",
     "dashboard": "Dashboard",
     "groupAccount": "My account",
-    "groupStaff": "Administration"
+    "groupStaff": "Administration",
+    "info": "Server Info"
   },
   "home": {
     "title": "Welcome to {{name}}",
@@ -430,7 +431,7 @@
     }
   },
   "online": {
-    "title": "Who is online",
+    "title": "Who's Online",
     "players": "Players",
     "autotraders": "Vendors",
     "vendor": "Vendor",
@@ -1859,5 +1860,14 @@
     "hint": "Shown here and in the forum. Square works best.",
     "failed": "This file could not be read as a picture.",
     "optional": "Profile picture (optional)"
+  },
+  "info": {
+    "title": "Server Info",
+    "lead": "What both servers have in common, and what sets each one apart.",
+    "both": "On both servers",
+    "only": "Only here",
+    "empty": "Nothing here yet.",
+    "rates": "Rates",
+    "details": "Status and who is online"
   }
 }

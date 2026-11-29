@@ -11,6 +11,33 @@ export function usePage(slug: string) {
   return useQuery({ queryKey: ['pages', slug], queryFn: () => api<Schemas['PageView']>(`/pages/${slug}`) })
 }
 
+/**
+ * A page in the visitor's language: `<slug>-de` for German if the owner wrote one, else `<slug>`. `null` when there is
+ * no such page at all (the section that shows it stays out).
+ */
+export function useLocalizedPage(slug: string) {
+  const { i18n } = useTranslation()
+  const de = i18n.resolvedLanguage === 'de'
+  return useQuery({
+    queryKey: ['pages', slug, de ? 'de' : 'en'],
+    queryFn: async () => {
+      if (de) {
+        try {
+          return await api<Schemas['PageView']>(`/pages/${slug}-de`)
+        } catch {
+          // no German version: the base page below
+        }
+      }
+      try {
+        return await api<Schemas['PageView']>(`/pages/${slug}`)
+      } catch {
+        return null
+      }
+    },
+    staleTime: 5 * 60_000,
+  })
+}
+
 export function useDownloads() {
   return useQuery({ queryKey: ['downloads'], queryFn: () => api<Schemas['DownloadView'][]>('/downloads'), staleTime: 60_000 })
 }

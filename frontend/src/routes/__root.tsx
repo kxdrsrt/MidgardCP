@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { Link, Outlet, createRootRouteWithContext, useNavigate, useRouterState } from '@tanstack/react-router'
 import { useEffect, useRef, useSyncExternalStore } from 'react'
-import { CalendarCheck, CircleUser, Database, Download, Gamepad2, Heart, Inbox, Languages, LayoutDashboard, LifeBuoy, LogIn, LogOut, Medal, Moon, Shield, ShieldCheck, ShoppingBag, Store, Sun, Trophy,  UserPlus, Users, Vote } from 'lucide-react'
+import { CalendarCheck, Info, CircleUser, Database, Download, Gamepad2, Heart, Inbox, Languages, LayoutDashboard, LifeBuoy, LogIn, LogOut, Medal, Moon, Shield, ShieldCheck, ShoppingBag, Store, Sun, Trophy,  UserPlus, Users, Vote } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -139,7 +139,7 @@ function Header() {
           <span>{siteName}</span>
         </Link>
         {/* Own row below lg, inline from lg up; scrolls sideways with a fade where more items are. */}
-        <div ref={links} className="edge-fade order-last -mx-1 flex basis-full items-center gap-1 overflow-x-auto px-1 text-sm whitespace-nowrap lg:order-none lg:mx-0 lg:basis-auto lg:px-0">
+        <div ref={links} className="edge-fade order-last -mx-1 flex basis-full items-center gap-1 overflow-x-auto px-1 text-sm whitespace-nowrap lg:order-none lg:mx-0 lg:min-w-0 lg:flex-1 lg:basis-auto lg:px-0">
           <Link to="/" activeOptions={{ exact: true }} className={navLink}>
             <NavIcon icon={LayoutDashboard} />
             {t('nav.dashboard')}
@@ -147,6 +147,7 @@ function Header() {
           {(
             [
               ['/rankings', Trophy],
+              ['/info', Info],
               ['/online', Users],
               ['/market', Store],
               ['/database', Database],
@@ -176,12 +177,12 @@ function Header() {
             </Link>
           )}
         </div>
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
+        <div className="ml-auto flex shrink-0 items-center justify-end gap-1 max-lg:flex-wrap">
           <RealmChips className="mr-1" />
           {hasDownloads && (
             <Button asChild size="sm" className="mr-1 shadow-sm">
               <Link to="/downloads" aria-label={t('nav.downloads')}>
-                <Download /> <span className="max-sm:sr-only">{t('nav.downloads')}</span>
+                <Download /> <span className="max-xl:sr-only">{t('nav.downloads')}</span>
               </Link>
             </Button>
           )}
@@ -295,7 +296,9 @@ function Header() {
                 </Link>
               </Button>
               <Button asChild size="sm">
-                <Link to="/register"><UserPlus /> {t('nav.register')}</Link>
+                <Link to="/register" aria-label={t('nav.register')}>
+                  <UserPlus /> <span className="max-2xl:sr-only">{t('nav.register')}</span>
+                </Link>
               </Button>
             </>
           )}

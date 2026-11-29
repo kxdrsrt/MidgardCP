@@ -15,6 +15,7 @@ import { Route as CastlesRouteImport } from './routes/castles'
 import { Route as DatabaseRouteImport } from './routes/database'
 import { Route as DonateRouteImport } from './routes/donate'
 import { Route as DownloadsRouteImport } from './routes/downloads'
+import { Route as InfoRouteImport } from './routes/info'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MagicRouteImport } from './routes/magic'
 import { Route as MarketRouteImport } from './routes/market'
@@ -101,6 +102,11 @@ const DonateRoute = DonateRouteImport.update({
 const DownloadsRoute = DownloadsRouteImport.update({
   id: '/downloads',
   path: '/downloads',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InfoRoute = InfoRouteImport.update({
+  id: '/info',
+  path: '/info',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -397,6 +403,7 @@ export interface FileRoutesByFullPath {
   '/database': typeof DatabaseRouteWithChildren
   '/donate': typeof DonateRoute
   '/downloads': typeof DownloadsRoute
+  '/info': typeof InfoRoute
   '/login': typeof LoginRoute
   '/magic': typeof MagicRoute
   '/market': typeof MarketRoute
@@ -459,6 +466,7 @@ export interface FileRoutesByTo {
   '/castles': typeof CastlesRoute
   '/donate': typeof DonateRoute
   '/downloads': typeof DownloadsRoute
+  '/info': typeof InfoRoute
   '/login': typeof LoginRoute
   '/magic': typeof MagicRoute
   '/market': typeof MarketRoute
@@ -525,6 +533,7 @@ export interface FileRoutesById {
   '/database': typeof DatabaseRouteWithChildren
   '/donate': typeof DonateRoute
   '/downloads': typeof DownloadsRoute
+  '/info': typeof InfoRoute
   '/login': typeof LoginRoute
   '/magic': typeof MagicRoute
   '/market': typeof MarketRoute
@@ -592,6 +601,7 @@ export interface FileRouteTypes {
     | '/database'
     | '/donate'
     | '/downloads'
+    | '/info'
     | '/login'
     | '/magic'
     | '/market'
@@ -654,6 +664,7 @@ export interface FileRouteTypes {
     | '/castles'
     | '/donate'
     | '/downloads'
+    | '/info'
     | '/login'
     | '/magic'
     | '/market'
@@ -719,6 +730,7 @@ export interface FileRouteTypes {
     | '/database'
     | '/donate'
     | '/downloads'
+    | '/info'
     | '/login'
     | '/magic'
     | '/market'
@@ -785,6 +797,7 @@ export interface RootRouteChildren {
   DatabaseRoute: typeof DatabaseRouteWithChildren
   DonateRoute: typeof DonateRoute
   DownloadsRoute: typeof DownloadsRoute
+  InfoRoute: typeof InfoRoute
   LoginRoute: typeof LoginRoute
   MagicRoute: typeof MagicRoute
   MarketRoute: typeof MarketRoute
@@ -846,6 +859,13 @@ declare module '@tanstack/react-router' {
       path: '/downloads'
       fullPath: '/downloads'
       preLoaderRoute: typeof DownloadsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/info': {
+      id: '/info'
+      path: '/info'
+      fullPath: '/info'
+      preLoaderRoute: typeof InfoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -1365,6 +1385,7 @@ const rootRouteChildren: RootRouteChildren = {
   DatabaseRoute: DatabaseRouteWithChildren,
   DonateRoute: DonateRoute,
   DownloadsRoute: DownloadsRoute,
+  InfoRoute: InfoRoute,
   LoginRoute: LoginRoute,
   MagicRoute: MagicRoute,
   MarketRoute: MarketRoute,

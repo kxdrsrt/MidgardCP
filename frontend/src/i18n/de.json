@@ -13,13 +13,13 @@
     "dark": "Dunkel",
     "light": "Hell",
     "system": "Automatisch",
-    "online": "Online",
+    "online": "Who's Online",
     "rankings": "Rankings & WoE",
     "characters": "Charaktere",
     "admin": "Verwaltung",
     "news": "News",
     "downloads": "Download",
-    "database": "Datenbank",
+    "database": "DB",
     "market": "Markt",
     "inbox": "Inbox",
     "attendance": "Täglich",
@@ -30,7 +30,8 @@
     "donate": "Spenden",
     "dashboard": "Dashboard",
     "groupAccount": "Mein Konto",
-    "groupStaff": "Verwaltung"
+    "groupStaff": "Verwaltung",
+    "info": "Server-Info"
   },
   "home": {
     "title": "Willkommen bei {{name}}",
@@ -430,7 +431,7 @@
     }
   },
   "online": {
-    "title": "Wer ist online",
+    "title": "Who's Online",
     "players": "Spieler",
     "autotraders": "Händler",
     "vendor": "Händler",
@@ -1859,5 +1860,14 @@
     "hint": "Wird hier und im Forum angezeigt. Quadratisch passt am besten.",
     "failed": "Diese Datei lässt sich nicht als Bild lesen.",
     "optional": "Profilbild (optional)"
+  },
+  "info": {
+    "title": "Server-Info",
+    "lead": "Was beide Server gemeinsam haben und was jeden einzelnen ausmacht.",
+    "both": "Auf beiden Servern",
+    "only": "Nur hier",
+    "empty": "Noch nichts hier.",
+    "rates": "Raten",
+    "details": "Status und wer online ist"
   }
 }
