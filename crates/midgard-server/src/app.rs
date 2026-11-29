@@ -171,6 +171,11 @@ async fn security_headers(
         }
         h.entry(name).or_insert(value);
     }
+    if st.api.secure_cookies() {
+        // No `includeSubDomains`: the same domain may host plain-HTTP services (game patcher).
+        h.entry(axum::http::header::STRICT_TRANSPORT_SECURITY)
+            .or_insert(axum::http::HeaderValue::from_static("max-age=31536000"));
+    }
     res
 }
 

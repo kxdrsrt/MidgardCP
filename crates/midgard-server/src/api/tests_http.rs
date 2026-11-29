@@ -9911,6 +9911,64 @@ async fn a_reserved_id_that_a_hand_made_row_took_falls_back_to_an_ordinary_id() 
 }
 
 #[tokio::test]
+async fn a_typed_game_account_id_finds_its_linked_owner_before_the_block_owner() {
+    let Some(env) = Env::new().await else { return };
+    let _anna = env
+        .signup("anna@cp.test", "Anna", "anna password 1", true)
+        .await;
+    let _bob = env
+        .signup("bob@cp.test", "Bob", "bob password 12", true)
+        .await;
+    let anna_no: i64 =
+        sqlx::query_scalar("SELECT master_no FROM account WHERE email = 'anna@cp.test'")
+            .fetch_one(&env.pg)
+            .await
+            .unwrap();
+    // Bob's game account sits in Anna's block (an ordinary id, as after a collision).
+    let strange = 2_000_000 + 3 * (anna_no as i32 - 1) + 1;
+    let bob_id: uuid::Uuid =
+        sqlx::query_scalar("SELECT id FROM account WHERE email = 'bob@cp.test'")
+            .fetch_one(&env.pg)
+            .await
+            .unwrap();
+    assert!(
+        midgard_store::accounts::add_link(&env.pg, bob_id, "hr", strange, "bobgame", true)
+            .await
+            .unwrap()
+    );
+    let find = |master_no: Option<i64>, id: Option<i32>| {
+        let pg = env.pg.clone();
+        async move {
+            midgard_store::staff::search(
+                &pg,
+                &id.map(|i| i.to_string()).unwrap_or_default(),
+                50,
+                master_no,
+                id,
+            )
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|r| r.display_name)
+            .collect::<Vec<_>>()
+        }
+    };
+    let found = find(Some(anna_no), Some(strange)).await;
+    assert_eq!(
+        found,
+        vec!["Bobx".to_string()],
+        "the link decides, not the block"
+    );
+    // An id nobody is linked to still leads to the block's master account.
+    let free = strange + 1;
+    assert_eq!(
+        find(Some(anna_no), Some(free)).await,
+        vec!["Anna".to_string()]
+    );
+    env.drop().await;
+}
+
+#[tokio::test]
 async fn confirming_the_address_signs_the_person_in() {
     let Some(env) = Env::new().await else { return };
     let mut c = env.client();
@@ -10860,6 +10918,28 @@ async fn raw_get(
     let (status, headers) = (res.status(), res.headers().clone());
     let body = res.into_body().collect().await.unwrap().to_bytes();
     (status, headers, String::from_utf8_lossy(&body).into_owned())
+}
+
+#[tokio::test]
+async fn hsts_only_on_https_deployments() {
+    let Some(plain) = Env::new().await else {
+        return;
+    };
+    let (_, h, _) = raw_get(&plain, "/healthz", None).await;
+    assert!(h.get(header::STRICT_TRANSPORT_SECURITY).is_none());
+    plain.drop().await;
+
+    let Some(tls) = Env::with_toml(
+        "public_url = \"https://cp.test\"\n[mail]\nlog_only = true",
+        "",
+    )
+    .await
+    else {
+        return;
+    };
+    let (_, h, _) = raw_get(&tls, "/healthz", None).await;
+    assert_eq!(h[header::STRICT_TRANSPORT_SECURITY], "max-age=31536000");
+    tls.drop().await;
 }
 
 #[tokio::test]

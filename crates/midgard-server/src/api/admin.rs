@@ -263,6 +263,11 @@ pub async fn search(
     }
     // A game account id (or a master account number written `#12`) finds the master account it belongs to.
     let digits = q.trim().trim_start_matches('#');
+    let game_id = if q.trim().starts_with('#') {
+        None
+    } else {
+        digits.parse::<i32>().ok()
+    };
     let master_no = digits.parse::<u32>().ok().and_then(|n| {
         if q.trim().starts_with('#') {
             Some(i64::from(n))
@@ -271,7 +276,7 @@ pub async fn search(
         }
     });
     Ok(Json(
-        staff::search(&st.pg, &q, 50, master_no)
+        staff::search(&st.pg, &q, 50, master_no, game_id)
             .await?
             .into_iter()
             .map(Into::into)

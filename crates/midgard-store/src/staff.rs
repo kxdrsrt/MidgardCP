@@ -28,12 +28,15 @@ const ROW: &str = "a.id, a.email::text AS email, a.display_name, a.status, a.ema
               FROM game_account_link l WHERE l.account_id = a.id), '{}') AS game_accounts";
 
 /// Web accounts whose e-mail, name or linked game user id contains `q` (case-insensitive), newest first.
-/// `master_no` is the number a typed game account id leads to (`midgard_core::ids::master_of`), if the query is one.
+/// `game_id` is a typed game account id: it finds the accounts linked to that id. Only when no link has it, `master_no`
+/// (the number the id leads to by `midgard_core::ids::master_of`, or a typed `#12`) is used, because an id outside
+/// its block (taken when a reserved one was in use) would name the wrong master account.
 pub async fn search(
     pool: &PgPool,
     q: &str,
     limit: i64,
     master_no: Option<i64>,
+    game_id: Option<i32>,
 ) -> Result<Vec<AccountRow>, StoreError> {
     let pattern = format!(
         "%{}%",
@@ -45,13 +48,15 @@ pub async fn search(
     let sql = format!(
         "SELECT {ROW} FROM account a WHERE $1 = '%%' OR a.email::text ILIKE $1 OR a.display_name ILIKE $1 \
          OR EXISTS (SELECT 1 FROM game_account_link l WHERE l.account_id = a.id AND l.userid ILIKE $1) \
-         OR a.master_no = $3 \
+         OR EXISTS (SELECT 1 FROM game_account_link l WHERE l.account_id = a.id AND l.game_account_id = $4) \
+         OR (a.master_no = $3 AND NOT EXISTS (SELECT 1 FROM game_account_link l WHERE l.game_account_id = $4)) \
          ORDER BY a.created_at DESC LIMIT $2"
     );
     Ok(sqlx::query_as(sqlx::AssertSqlSafe(sql))
         .bind(pattern)
         .bind(limit)
         .bind(master_no)
+        .bind(game_id)
         .fetch_all(pool)
         .await?)
 }

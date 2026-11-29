@@ -214,11 +214,11 @@ lateinische mit Akzent wie ä é ñ, Ziffern, einzelne Leerzeichen und `. _ -`) 
 Der Spiel-Client nimmt als Namen nur 4–23 Zeichen aus `A-Z a-z 0-9 _`; passt der Benutzername dazu, heißen die Spielkonten genauso, sonst wird beim
 Registrieren ein eigener Spielkonto-Name verlangt (`game_username`). Sobald die E-Mail-Adresse bestätigt ist, entsteht je Realm mit
 `signup_game_account = true` (Standard) ein Spielkonto mit diesem Namen und dem Master-Passwort (oder einem eigenen Spiel-Passwort, wenn das Master-Passwort
-
-**Wer ist online / Spielerzahl:** Konten mit `group_id ≥ gm_group_min` (Standard 10) bleiben aus Ranglisten, „Wer ist online“ und der Spielerzahl draußen. Vor dem Start sind Tester oft Administratoren (`group_id` 99): `online_hides_gm = false` im `[[realm]]` zählt und zeigt sie trotzdem (Ranglisten und Ban-Schutz bleiben bei `gm_group_min`); zum Start wieder entfernen.
 nicht zu rAthena passt: 4–23 druckbare ASCII-Zeichen ohne Leerzeichen). Bis dahin wartet das Passwort mit dem Server-Schlüssel versiegelt in `account.signup_secret`;
 ein Realm ohne Schreibzugriff oder mit schon vergebenem Namen wird übersprungen (Spielkonto per Hand anlegen). Ein freier Name wird gegen MidgardCP **und**
 alle betroffenen Realms geprüft. Anmeldung geht mit Adresse oder Benutzername. Ältere Konten haben keinen Benutzernamen.
+
+**Wer ist online / Spielerzahl:** Konten mit `group_id ≥ gm_group_min` (Standard 10) bleiben aus Ranglisten, „Wer ist online“ und der Spielerzahl draußen. Vor dem Start sind Tester oft Administratoren (`group_id` 99): `online_hides_gm = false` im `[[realm]]` zählt und zeigt sie trotzdem (Ranglisten und Ban-Schutz bleiben bei `gm_group_min`); zum Start wieder entfernen.
 
 **Drei Spielkonten, ID-Blöcke:** Pro Master-Konto und Realm sind bis zu `max_game_accounts_per_realm` (Standard 3) Spielkonten möglich: eins bei der Registrierung, zwei weitere unter „Spielkonten“. Jedes Master-Konto hat eine fortlaufende Nummer (`account.master_no`) und besitzt einen Block aus drei aufeinanderfolgenden Spielkonto-IDs: `game_account_id_base + 3 × (Nummer − 1) + Slot` (Standard-Basis 2000000, in jedem Realm gleich). Die Reservierung liegt nur im CP, keine Platzhalter-Zeilen in der Spiel-DB. Hat von Hand angelegtes Konto die ID schon belegt, bekommt das Spielkonto eine normale ID (Warnung im Log). Staff finden Konten über die Spielkonto-ID oder `#<Nummer>`; das Konto-Detail zeigt Nummer und IDs. Eigener Spielkonto-Name/-Passwort ist Pflicht, wenn Benutzername oder Passwort nicht zum Spiel passen (das Formular zeigt dann eine Hinweisbox und markiert das Feld mit `*`).
 
