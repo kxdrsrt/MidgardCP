@@ -213,7 +213,7 @@ pub async fn online(
     }
     let ttl = Duration::from_secs(u64::from(st.api.config.public.status_interval_seconds));
     let read = pools.read.clone();
-    let gm = cfg.gm_group_min;
+    let gm = cfg.online_gm_limit();
     let all = st
         .api
         .cache

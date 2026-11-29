@@ -257,6 +257,7 @@ mod tests {
             password_scheme: Default::default(),
             delivery: Default::default(),
             gm_group_min: 10,
+            online_hides_gm: true,
             data: None,
             status: None,
             timezone: None,

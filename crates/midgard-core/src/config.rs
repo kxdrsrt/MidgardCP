@@ -1060,6 +1060,10 @@ pub struct RealmConfig {
     /// Accounts with `group_id` at or above this are hidden from rankings.
     #[serde(default = "default_gm_group_min")]
     pub gm_group_min: i32,
+    /// Hide those accounts from "who is online" and the player count too (default). `false` counts and lists everybody who is
+    /// online: for a server before launch, where the testers are administrators, or one where the staff play like everybody.
+    #[serde(default = "default_true")]
+    pub online_hides_gm: bool,
     #[serde(default)]
     pub data: Option<RealmData>,
     #[serde(default)]
@@ -1078,6 +1082,17 @@ pub struct RealmConfig {
 
 fn default_gm_group_min() -> i32 {
     10
+}
+
+impl RealmConfig {
+    /// The `group_id` from which an account is left out of the online count and list.
+    pub fn online_gm_limit(&self) -> i32 {
+        if self.online_hides_gm {
+            self.gm_group_min
+        } else {
+            i32::MAX
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1605,6 +1620,12 @@ mod tests {
             cfg.database.secret().password_env.as_deref(),
             Some("PG_PASS")
         );
+
+        // administrators are left out of "who is online" unless the realm says otherwise
+        let hide = parse("[server]\ndata_dir = \"/data\"\n[[realm]]\nid = \"hr\"\nname = \"H\"\ndb = { url = \"mysql://x@y/z\" }").unwrap();
+        assert_eq!(hide.realm("hr").unwrap().online_gm_limit(), 10);
+        let show = parse("[server]\ndata_dir = \"/data\"\n[[realm]]\nid = \"hr\"\nname = \"H\"\nonline_hides_gm = false\ndb = { url = \"mysql://x@y/z\" }").unwrap();
+        assert_eq!(show.realm("hr").unwrap().online_gm_limit(), i32::MAX);
 
         let git = parse(
             "[server]\ndata_dir = \"/data\"\n[[realm]]\nid = \"mlr\"\nname = \"M\"\ndb = { url = \"mysql://x@y/z\" }\n\

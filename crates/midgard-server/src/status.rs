@@ -204,7 +204,7 @@ async fn check(st: &AppState, cfg: &RealmConfig, t: &mut Track, record: bool) {
     let count = match st.api.realms.get(&cfg.id) {
         Some(pools) => tokio::time::timeout(
             Duration::from_secs(5),
-            public::online_count(&pools.read, cfg.gm_group_min),
+            public::online_count(&pools.read, cfg.online_gm_limit()),
         )
         .await
         .ok()
