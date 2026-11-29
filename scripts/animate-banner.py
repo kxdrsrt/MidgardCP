@@ -4,7 +4,7 @@ the lettering below stays still. Loops seamlessly.
 
     scripts/animate-banner.py logo.png banner.webp --size 1500x400
     scripts/animate-banner.py logo.png logo-animated.webp --transparent --width 720
-    scripts/animate-banner.py logo.png banner.webp --size 1500x420 --seamless --align right
+    scripts/animate-banner.py logo.png banner.webp --size 1500x400 --seamless
 
 Needs Pillow and NumPy (`pip install pillow numpy`). Put the result into `<data>/assets/site/hero-<number>.webp`
 (see docs/09-deployment.md, section 4c).
@@ -79,17 +79,6 @@ def background(w, h, dark, glow):
     return Image.fromarray((c0 * (1 - t[..., None]) + c1 * t[..., None]).astype("uint8")).convert("RGBA")
 
 
-def seamless_background(w, h, glow, strength):
-    """A soft glow whose opacity falls to zero well before the edges, so the banner has no visible box on any page colour."""
-    y, x = np.mgrid[0:h, 0:w]
-    d = np.sqrt(((x - w * 0.72) / (w * 0.34)) ** 2 + ((y - h * 0.55) / (h * 0.5)) ** 2)
-    t = np.clip(1 - d, 0, 1) ** 1.8
-    a = np.zeros((h, w, 4), dtype=np.uint8)
-    a[..., :3] = glow
-    a[..., 3] = (t * 255 * strength).astype(np.uint8)
-    return Image.fromarray(a, "RGBA")
-
-
 def hex_colour(s):
     s = s.lstrip("#")
     return tuple(int(s[i : i + 2], 16) for i in (0, 2, 4))
@@ -102,7 +91,7 @@ def main():
     p.add_argument("--size", default="1500x400", help="banner size WxH (default 1500x400)")
     p.add_argument("--transparent", action="store_true", help="keep the background transparent (logo only, no banner)")
     p.add_argument("--width", type=int, default=720, help="logo width with --transparent")
-    p.add_argument("--seamless", action="store_true", help="transparent banner: only a soft glow and the logo, no background box")
+    p.add_argument("--seamless", action="store_true", help="transparent banner: only the logo, flames and embers, no background (no box, no rings)")
     p.add_argument("--align", choices=["center", "right"], default="center", help="logo position in the banner")
     p.add_argument("--dark", default="#120A07", help="banner background, edge colour")
     p.add_argument("--glow", default="#4A1A08", help="banner background, centre colour")
@@ -122,7 +111,7 @@ def main():
         lw = round(logo.width * lh / logo.height)
         base = logo.resize((lw, lh), Image.LANCZOS)
         if a.seamless:
-            bg = seamless_background(w, h, hex_colour(a.glow), 0.55)
+            bg = Image.new("RGBA", (w, h), (0, 0, 0, 0))  # no glow: a gradient in 8-bit alpha shows as rings
         else:
             bg = background(w, h, hex_colour(a.dark), hex_colour(a.glow))
         x0 = w - lw - round(w * 0.04) if a.align == "right" else (w - lw) // 2
@@ -141,7 +130,7 @@ def main():
             f.alpha_composite(im, origin)
             frames.append(f if a.seamless else f.convert("RGB"))
     frames[0].save(
-        a.out, "WEBP", save_all=True, append_images=frames[1:], duration=a.ms, loop=0, quality=a.quality, method=4, alpha_quality=60
+        a.out, "WEBP", save_all=True, append_images=frames[1:], duration=a.ms, loop=0, quality=a.quality, method=4, alpha_quality=100
     )
     print(f"{a.out}: {len(frames)} frames, {size[0]}x{size[1]}")
 
