@@ -9792,6 +9792,24 @@ async fn the_profile_picture_is_set_served_and_removed() {
         StatusCode::NOT_FOUND
     );
 
+    // The profile a site keeps in step: 200 while active, 404 when locked or unknown, 410 once deleted.
+    let profile = format!("/sso/profile/{handle}");
+    assert_eq!(fetch(&profile).await.0, StatusCode::OK);
+    assert_eq!(
+        fetch("/sso/profile/bro-000000000000").await.0,
+        StatusCode::NOT_FOUND
+    );
+    midgard_store::staff::set_status(&env.pg, id, true)
+        .await
+        .unwrap();
+    assert_eq!(fetch(&profile).await.0, StatusCode::NOT_FOUND);
+    sqlx::query("UPDATE account SET status = 'deleted' WHERE id = $1")
+        .bind(id)
+        .execute(&env.pg)
+        .await
+        .unwrap();
+    assert_eq!(fetch(&profile).await.0, StatusCode::GONE);
+
     // a picture can come with the sign-up form
     let data = {
         use base64::Engine as _;
@@ -9869,6 +9887,17 @@ async fn every_page_has_its_own_link_preview_that_the_owner_can_change() {
     let (_, dl) = fetch("/downloads").await;
     assert!(dl.contains(r#"og:title" content="Get the game""#), "{dl}");
     assert!(dl.contains(r#"og:description" content="Client and patcher.""#));
+    // The first paint has the site data without a request; no text can end the data block.
+    assert!(
+        dl.contains(r#"<script id="site-data" type="application/json">"#)
+            && dl.contains(r#""name":"Example RO""#),
+        "{dl}"
+    );
+    assert_eq!(
+        dl.matches("</script>").count(),
+        dl.matches("<script").count(),
+        "{dl}"
+    );
     let (_, online) = fetch("/online").await;
     assert!(
         online.contains(r#"og:title" content="Example RO – Who&#39;s Online""#)

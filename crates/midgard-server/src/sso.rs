@@ -466,15 +466,21 @@ pub async fn userinfo(State(st): State<AppState>, headers: HeaderMap) -> Respons
 
 /// `GET /sso/profile/{who}`: what a site that signs in with MidgardCP keeps in step later on: the display name and the
 /// profile picture (`avatar`: file name, which changes with every new picture; `avatar_url`: where to fetch it).
-/// `who` is the account id or the sign-in `handle`. Public, like the forum page of that person.
+/// `who` is the account id or the sign-in `handle`. Public, like the forum page of that person. `410` for a deleted
+/// account, `404` for a locked or unknown one.
 pub async fn profile(
     State(st): State<AppState>,
     axum::extract::Path(who): axum::extract::Path<String>,
 ) -> Response {
-    let Some(a) = find_by_who(&st, &who)
-        .await
-        .filter(|a| a.status == "active")
-    else {
+    let found = find_by_who(&st, &who).await;
+    // A deleted account answers `410`, so a site that keeps a copy of the person can remove it; a locked or unknown
+    // one only `404` (the site may sign the person out, nothing else).
+    if found.as_ref().is_some_and(|a| a.status == "deleted") {
+        return no_store(
+            (StatusCode::GONE, axum::Json(json!({ "status": "deleted" }))).into_response(),
+        );
+    }
+    let Some(a) = found.filter(|a| a.status == "active") else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let base = st.api.public_url().trim_end_matches('/').to_owned();

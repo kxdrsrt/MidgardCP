@@ -422,7 +422,17 @@
     "game_username_required": "Your user name does not fit the game (4–23 characters, only A–Z, a–z, 0–9 and _, no spaces). Enter a game account name below.",
     "game_username_invalid": "Game account name: 4–23 characters, only A–Z, a–z, 0–9 and _ (no spaces, no other symbols).",
     "game_username_taken": "This game account name is taken, or the game password does not match. Please check it or choose another name.",
-    "site_preview_invalid": "Unknown page for a link preview, or a text is too long."
+    "site_preview_invalid": "Unknown page for a link preview, or a text is too long.",
+    "no_mfa_pending": "There is no second-factor step waiting. Sign in again.",
+    "totp_not_started": "Start the setup again: the setup code expired.",
+    "reason_invalid": "The reason is missing or too long.",
+    "outfit_invalid": "This outfit cannot be shown.",
+    "class_invalid": "Unknown class.",
+    "range_invalid": "Unknown time range.",
+    "show_invalid": "Unknown list.",
+    "side_invalid": "Unknown market side.",
+    "query_too_long": "The search text is too long.",
+    "body_invalid": "The request could not be read."
   },
   "status": {
     "title": "Server status",

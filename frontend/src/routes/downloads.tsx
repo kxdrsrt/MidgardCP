@@ -56,13 +56,13 @@ function Downloads() {
       <FormError error={q.error} />
       {q.data?.length === 0 && <p className="text-muted-foreground">{t('downloads.none')}</p>}
       {q.data && q.data.length > 0 && (
-        <div className="grid gap-8">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-8">
           {PLATFORMS.map(({ os, icon: Icon, label }) => (
-            <section key={os} className="grid gap-3" aria-labelledby={`dl-${os}`}>
+            <section key={os} className="grid grid-cols-[minmax(0,1fr)] gap-3" aria-labelledby={`dl-${os}`}>
               <h2 id={`dl-${os}`} className="flex items-center gap-2.5 text-xl font-semibold">
                 <Icon className="size-6 text-muted-foreground" aria-hidden /> {t(label)}
               </h2>
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
                 {/* left: the installer (or the small client), right: the full client */}
                 {(['installer', 'full'] as const).map((v) => {
                   const d = v === 'installer' ? (slots.get(`${os}/installer`) ?? slots.get(`${os}/small`)) : slots.get(`${os}/full`)
@@ -73,7 +73,7 @@ function Downloads() {
             </section>
           ))}
           {other.length > 0 && (
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
               {other.map((d) => (
                 <Tile key={d.id} d={d} variant={variantOf(d)} />
               ))}

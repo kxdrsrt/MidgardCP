@@ -210,7 +210,7 @@ Hinweise:
 ## 4b. Master-Konto und Wegwerf-Adressen
 
 Jede Registrierung (Formular, Discord/Google/Apple, Steam) fragt Benutzername und Passwort ab; der Name (3–30 Zeichen: Buchstaben, auch
-lateinische mit Akzent wie ä é ñ, Ziffern, einzelne Leerzeichen und `. _ -`) ist der Login-Name des Master-Kontos (bei BurningRO auch der Forumsname).
+lateinische mit Akzent wie ä é ñ, Ziffern, einzelne Leerzeichen und `. _ -`) ist der Login-Name des Master-Kontos (bei angeschlossenem Forum auch dessen Anzeigename).
 Der Spiel-Client nimmt als Namen nur 4–23 Zeichen aus `A-Z a-z 0-9 _`; passt der Benutzername dazu, heißen die Spielkonten genauso, sonst wird beim
 Registrieren ein eigener Spielkonto-Name verlangt (`game_username`). Sobald die E-Mail-Adresse bestätigt ist, entsteht je Realm mit
 `signup_game_account = true` (Standard) ein Spielkonto mit diesem Namen und dem Master-Passwort (oder einem eigenen Spiel-Passwort, wenn das Master-Passwort
@@ -239,7 +239,7 @@ secret_env = "SSO_FORUM_SECRET"                # oder secret_file; mind. 32 Zeic
 
 **Kein zweiter Login:** Der Footer-Link zum Forum zeigt für Angemeldete auf `GET /sso/go` (leitet auf die `start_url` des ersten Clients, optional `?client=<id>`); das Forum schickt direkt zu `/sso/authorize` und kommt mit Code zurück. Wer im Forum selbst auf „Log in“ klickt, wird beim bestehenden MidgardCP-Login ebenfalls ohne Passwort angemeldet.
 
-Endpunkte (außerhalb von `/api/v1`): `GET /sso/authorize`, `POST /sso/token` (Client-ID/Secret per Basic oder Formular), `GET /sso/userinfo` (u. a. `name` und `picture`, das Profilbild als absolute URL), `GET /sso/profile/{handle oder id}` (JSON mit `name`, `avatar`, `avatar_url`, öffentlich) und `GET /sso/avatar/{handle oder id}` (das Bild). Eine Seite, die das Profil später abgleichen will (Anzeigename, Profilbild), fragt `/sso/profile/<handle>` ab; `avatar` ändert sich mit jedem neuen Bild.
+Endpunkte (außerhalb von `/api/v1`): `GET /sso/authorize`, `POST /sso/token` (Client-ID/Secret per Basic oder Formular), `GET /sso/userinfo` (u. a. `name` und `picture`, das Profilbild als absolute URL), `GET /sso/profile/{handle oder id}` (JSON mit `name`, `avatar`, `avatar_url`, öffentlich; `410` für ein gelöschtes Konto, `404` für ein gesperrtes oder unbekanntes – die Seite beendet dann die Anmeldungen der Person bzw. entfernt deren Daten) und `GET /sso/avatar/{handle oder id}` (das Bild). Eine Seite, die das Profil später abgleichen will (Anzeigename, Profilbild), fragt `/sso/profile/<handle>` ab; `avatar` ändert sich mit jedem neuen Bild.
 `userinfo` liefert `sub` (Konto-ID), `handle` (stabil, `bro-` + 12 Hex-Zeichen, forumtauglicher Benutzername), `name` (Anzeigename), `email`,
 `email_verified`, `locale`. Wer nicht angemeldet ist, wird zu `/login` geschickt; die Anfrage wartet 15 Minuten in einem versiegelten Cookie und
 wird fortgesetzt, sobald `/me` erreicht ist (auch nach Magic-Link oder 2FA). Codes gelten 60 s und einmal, Access-Tokens 10 min; nichts wird

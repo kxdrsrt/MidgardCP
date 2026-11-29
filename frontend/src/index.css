@@ -78,6 +78,11 @@
   * {
     @apply border-border outline-ring/50;
   }
+  /* A one-column grid must not grow past its container because of one long word or a wide row: its track gets
+     a minimum of 0 (`grid-cols-*` utilities still win). */
+  .grid:not([class*='grid-flow-']) {
+    grid-template-columns: minmax(0, 1fr);
+  }
   html {
     color-scheme: light;
   }

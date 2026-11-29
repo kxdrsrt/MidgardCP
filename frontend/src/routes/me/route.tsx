@@ -16,9 +16,9 @@ function MeLayout() {
   if (isPending) return <p className="text-center text-muted-foreground">{t('common.loading')}</p>
   if (!data?.authenticated) return <Navigate to="/login" />
   return (
-    <div className="mx-auto grid max-w-6xl gap-6 md:grid-cols-[13.5rem_minmax(0,1fr)] md:gap-8">
+    <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-[13.5rem_minmax(0,1fr)] md:gap-8">
       <AccountNav />
-      <div className="grid min-w-0 content-start gap-6">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6">
       {!data.account?.email_verified && (
         <Notice>
           {t('auth.verifyBanner')}{' '}

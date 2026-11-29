@@ -61,6 +61,8 @@ struct Head {
     url: String,
     image: Option<String>,
     theme_version: String,
+    /// The `/api/v1/site` answer, so the first paint already has the server's name, links and features.
+    site_json: Option<String>,
 }
 
 async fn head_meta(st: &crate::app::AppState, path: &str) -> Head {
@@ -126,6 +128,10 @@ async fn head_meta(st: &crate::app::AppState, path: &str) -> Head {
         url: format!("{base}{path}"),
         image,
         theme_version: crate::api::theme::version(st).await,
+        site_json: crate::api::site::site(State(st.clone()))
+            .await
+            .ok()
+            .and_then(|j| serde_json::to_string(&j.0).ok()),
     }
 }
 
@@ -158,6 +164,13 @@ fn with_head(html: &str, h: &Head) -> String {
             img = esc(img)
         )),
         None => tags.push_str("\n    <meta name=\"twitter:card\" content=\"summary\" />"),
+    }
+    if let Some(json) = &h.site_json {
+        // A data block (not run, so the policy does not matter); `<` is escaped so no text can close the element.
+        tags.push_str(&format!(
+            "\n    <script id=\"site-data\" type=\"application/json\">{}</script>",
+            json.replace('<', "\\u003c")
+        ));
     }
     html.replacen("<title>MidgardCP</title>", &tags, 1)
         .replacen(
@@ -329,6 +342,7 @@ mod tests {
             url: "https://cp.test/online".into(),
             image: Some("https://cp.test/media/site/og.jpg".into()),
             theme_version: "abc123".into(),
+            site_json: None,
         };
         let out = with_head(
             "<head><title>MidgardCP</title><link rel=\"stylesheet\" href=\"/theme.css\" /></head>",

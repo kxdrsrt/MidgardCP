@@ -422,7 +422,17 @@
     "game_username_required": "Dein Benutzername passt nicht zum Spiel (4–23 Zeichen, nur A–Z, a–z, 0–9 und _, keine Leerzeichen). Gib unten einen Spielkonto-Namen ein.",
     "game_username_invalid": "Spielkonto-Name: 4–23 Zeichen, nur A–Z, a–z, 0–9 und _ (keine Leerzeichen, keine anderen Sonderzeichen).",
     "game_username_taken": "Dieser Spielkonto-Name ist vergeben, oder das Spiel-Passwort passt nicht. Bitte prüfe es oder wähle einen anderen Namen.",
-    "site_preview_invalid": "Unbekannte Seite für eine Link-Vorschau, oder ein Text ist zu lang."
+    "site_preview_invalid": "Unbekannte Seite für eine Link-Vorschau, oder ein Text ist zu lang.",
+    "no_mfa_pending": "Es wartet kein zweiter Schritt. Melde dich bitte neu an.",
+    "totp_not_started": "Starte die Einrichtung neu: der Einrichtungscode ist abgelaufen.",
+    "reason_invalid": "Der Grund fehlt oder ist zu lang.",
+    "outfit_invalid": "Dieses Outfit kann nicht angezeigt werden.",
+    "class_invalid": "Unbekannte Klasse.",
+    "range_invalid": "Unbekannter Zeitraum.",
+    "show_invalid": "Unbekannte Liste.",
+    "side_invalid": "Unbekannte Marktseite.",
+    "query_too_long": "Der Suchtext ist zu lang.",
+    "body_invalid": "Die Anfrage konnte nicht gelesen werden."
   },
   "status": {
     "title": "Serverstatus",

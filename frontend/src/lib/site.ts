@@ -6,8 +6,25 @@ import type { Schemas } from './session'
 export type Site = Schemas['SiteView']
 export type RealmFacts = Schemas['RealmFacts']
 
+// The server puts the `/site` answer into the page (`<script id="site-data">`), so the first paint is right.
+const embedded = (() => {
+  try {
+    const text = document.getElementById('site-data')?.textContent
+    return text ? (JSON.parse(text) as Site) : undefined
+  } catch {
+    return undefined
+  }
+})()
+const embeddedAt = Date.now()
+
 export function useSite() {
-  return useQuery({ queryKey: ['site'], queryFn: () => api<Site>('/site'), staleTime: 5 * 60_000 })
+  return useQuery({
+    queryKey: ['site'],
+    queryFn: () => api<Site>('/site'),
+    staleTime: 5 * 60_000,
+    initialData: embedded,
+    initialDataUpdatedAt: embeddedAt,
+  })
 }
 
 /** The server's name, or "MidgardCP" until the owner sets one. */
