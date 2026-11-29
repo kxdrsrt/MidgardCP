@@ -9731,6 +9731,16 @@ async fn the_profile_picture_is_set_served_and_removed() {
         .await
         .unwrap();
     assert_eq!(fetch(&format!("/sso/avatar/{id}")).await.0, StatusCode::OK);
+    let handle = crate::sso::handle(id);
+    assert_eq!(
+        fetch(&format!("/sso/avatar/{handle}")).await.0,
+        StatusCode::OK,
+        "the forum knows the handle"
+    );
+    assert_eq!(
+        fetch("/sso/avatar/bro-000000000000").await.0,
+        StatusCode::NOT_FOUND
+    );
 
     let b = body(
         send(Method::DELETE, Vec::new(), "application/json")

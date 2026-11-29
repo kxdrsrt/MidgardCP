@@ -112,6 +112,17 @@ pub async fn create_master(
     })
 }
 
+/// The account whose id starts with these 12 hex digits (the sign-in handle of other sites is made of them).
+pub async fn by_id_prefix(pool: &PgPool, hex12: &str) -> Result<Option<Account>, StoreError> {
+    let sql = format!(
+        "SELECT {ACCOUNT_COLS} FROM account a WHERE substr(replace(a.id::text, '-', ''), 1, 12) = $1 LIMIT 1"
+    );
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(sql))
+        .bind(hex12)
+        .fetch_optional(pool)
+        .await?)
+}
+
 /// Sets (or, with `None`, removes) the profile picture; returns the file name it replaces.
 pub async fn set_avatar(
     pool: &PgPool,

@@ -446,13 +446,25 @@ pub async fn userinfo(State(st): State<AppState>, headers: HeaderMap) -> Respons
     }
 }
 
-/// `GET /sso/avatar/{sub}`: the profile picture of an account, for sites that sign in with it (the forum takes it
-/// over). `404` without a picture. Public: the picture is shown in the forum anyway, and `sub` is not guessable.
+/// `GET /sso/avatar/{who}`: the profile picture of an account, for sites that sign in with it (the forum takes it
+/// over). `who` is the account id (`sub`) or the sign-in `handle`. `404` without a picture. Public: the picture is
+/// shown in the forum anyway.
 pub async fn avatar(
     State(st): State<AppState>,
-    axum::extract::Path(sub): axum::extract::Path<Uuid>,
+    axum::extract::Path(who): axum::extract::Path<String>,
 ) -> Response {
-    let file = match accounts::by_id(&st.pg, sub).await {
+    let found = if let Ok(id) = Uuid::parse_str(&who) {
+        accounts::by_id(&st.pg, id).await
+    } else if let Some(hex) = who.strip_prefix("bro-").filter(|h| {
+        h.len() == 12
+            && h.bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    }) {
+        accounts::by_id_prefix(&st.pg, hex).await
+    } else {
+        Ok(None)
+    };
+    let file = match found {
         Ok(Some(a)) if a.status == "active" => a.avatar,
         _ => None,
     };
