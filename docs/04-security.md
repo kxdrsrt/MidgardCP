@@ -222,8 +222,9 @@ SameSite „behoben“), GHSA-xvqv-25vf-88g4 (Stored XSS über Shop-Namen), Issu
 ## 6. Geheimnisse
 
 - `MIDGARD_SECRET_KEY` (32 Byte, Base64) → HKDF-Ableitungen: Verschlüsselung von Realm-DB-Passwörtern, OAuth-Tokens,
-  TOTP-Secrets, Webhook-URLs (XChaCha20-Poly1305), CSRF-HMAC. Rotation: zweiter Schlüssel `MIDGARD_SECRET_KEY_OLD`
-  zum Entschlüsseln, Job verschlüsselt neu.
+  TOTP-Secrets, Webhook-URLs (XChaCha20-Poly1305), CSRF-HMAC. Rotation (zweiter Schlüssel `MIDGARD_SECRET_KEY_OLD`
+  zum Entschlüsseln, Job verschlüsselt neu) ist **noch nicht umgesetzt**: Ein neuer Schlüssel macht die damit
+  verschlüsselten Werte unlesbar (Realm-DB-Passwörter neu eintragen, 2FA neu einrichten, Sitzungen enden).
 - **Log-Viewer:** Chat-Logs enthalten private Nachrichten; nur `logs.chat` (standardmäßig Admins) darf sie lesen, und
   jeder Abruf landet mit Filter im Audit-Log. Alle Log-Abfragen sind lesend, parametrisiert und nach 5 s abgebrochen
   (große Tabellen ohne Index auf `char_id`: `picklog`, `zenylog`, `cashlog`).
