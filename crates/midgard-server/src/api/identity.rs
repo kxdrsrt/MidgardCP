@@ -125,6 +125,9 @@ pub struct PendingView {
     /// The provider's confirmed address: the sign-up asks for none and needs no mail. Missing (Steam, unconfirmed): the
     /// sign-up asks for an address and mails a link.
     email: Option<String>,
+    /// The provider's profile picture as a `data:` URL, ready to be sent back as `avatar`; missing if it has none (or
+    /// it could not be fetched).
+    picture: Option<String>,
 }
 
 /// A name from the provider turned into a user name, if one results.
@@ -147,10 +150,15 @@ fn suggest_username(name: Option<&str>) -> Option<String> {
         (status = NOT_FOUND, body = Problem, content_type = ERR, description = "Nothing waiting (or expired)")))]
 pub async fn pending(State(st): State<AppState>, jar: CookieJar) -> ApiResult<Json<PendingView>> {
     let p = read_pending(&st, &jar).ok_or_else(ApiError::not_found)?;
+    let picture = match p.picture.as_deref() {
+        Some(url) => super::avatar::fetch_as_data_url(&st, url).await,
+        None => None,
+    };
     Ok(Json(PendingView {
         suggested_username: suggest_username(p.name.as_deref()),
         provider: p.provider,
         email: p.email,
+        picture,
     }))
 }
 

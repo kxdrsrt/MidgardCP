@@ -26,6 +26,9 @@ function Complete() {
     queryKey: ['oauth-pending'],
     queryFn: () => api<Schemas['PendingView']>('/auth/oauth/pending'),
     retry: false,
+    // The answer carries the provider's picture (fetched by the server): once is enough.
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
   })
   const [email, setEmail] = useState('')
   const master = useMasterFields('')
@@ -36,10 +39,11 @@ function Complete() {
   const [error, setError] = useState<unknown>(null)
   const provider = providerName(pending.data?.provider ?? '')
   const needsEmail = !pending.data?.email
-  // The provider's name as a first suggestion for the user name (once).
-  if (pending.data?.suggested_username && !suggested) {
+  // The provider's name and picture as first suggestions (once); both can be changed or removed.
+  if (pending.data && !suggested) {
     setSuggested(true)
-    master.setUsername(pending.data.suggested_username)
+    if (pending.data.suggested_username) master.setUsername(pending.data.suggested_username)
+    if (pending.data.picture) master.setAvatar(pending.data.picture)
   }
 
   async function run(action: () => Promise<void>) {
@@ -118,6 +122,9 @@ function Complete() {
               <p className="text-xs text-muted-foreground">{t('auth.requiredHint')}</p>
               <FormError error={error} />
               <Button type="submit" disabled={busy}><UserPlus /> {t('auth.registerButton')}</Button>
+              <p className="text-xs text-muted-foreground">
+                <Link to="/login" className="underline-offset-4 hover:underline">{t('auth.completeHaveAccount', { provider })}</Link>
+              </p>
             </form>
           )}
         </CardContent>

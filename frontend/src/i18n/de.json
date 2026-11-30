@@ -102,6 +102,7 @@
     "gamePasswordHint": "4–23 Zeichen: Buchstaben A–Z, Ziffern und die Zeichen ! \" # $ % & ' ( ) * + , - . / : ; < = > ? @ [ \\ ] ^ _ ` { | } ~ (keine Leerzeichen, keine Umlaute). Leer lassen, um dein Passwort zu nutzen.",
     "masterExplain": "Ein Master-Konto: Mit deinem Benutzernamen meldest du dich hier und im Forum an, und deine Spielkonten werden angelegt, sobald deine E-Mail-Adresse bestätigt ist. Passt Name oder Passwort nicht zum Spiel, gib dem Spiel eigene.",
     "completeLeadKnown": "{{provider}} hat {{email}} bestätigt. Wähle Benutzername und Passwort deines Master-Kontos: Derselbe Name wird dein Spielkonto.",
+    "completeHaveAccount": "Schon ein Konto? Melde dich an und verknüpfe {{provider}} unter Konto → Sicherheit – dann meldet dich {{provider}} künftig dort an.",
     "emailOrUsername": "E-Mail oder User Name",
     "gameUsername": "Spielkonto-Name",
     "gameUsernameHint": "Das tippst du im Spiel-Client ein. 4–23 Zeichen: nur A–Z, a–z, 0–9 und _ (keine Leerzeichen, keine anderen Sonderzeichen). Leer lassen, um deinen Benutzernamen zu nutzen.",

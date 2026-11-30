@@ -80,6 +80,44 @@ pub fn decode_data(text: &str) -> Option<Vec<u8>> {
     base64::engine::general_purpose::STANDARD.decode(raw).ok()
 }
 
+/// A provider's profile picture, processed like an upload and given back as a `data:` URL (the sign-up form shows it
+/// and sends it back as its picture). The URL comes from the provider (sealed into the pending sign-up), never from the
+/// browser. `None` if it cannot be had in time or is no supported image.
+pub async fn fetch_as_data_url(st: &AppState, url: &str) -> Option<String> {
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return None;
+    }
+    let mut res = st
+        .api
+        .http
+        .get(url)
+        .timeout(std::time::Duration::from_secs(5))
+        .send()
+        .await
+        .ok()?
+        .error_for_status()
+        .ok()?;
+    let mut bytes = Vec::new();
+    while let Some(chunk) = res.chunk().await.ok()? {
+        bytes.extend_from_slice(&chunk);
+        if bytes.len() > MAX_UPLOAD_BYTES {
+            return None;
+        }
+    }
+    let (out, ext) = tokio::task::spawn_blocking(move || process(&bytes))
+        .await
+        .ok()??;
+    let mime = if ext == "png" {
+        "image/png"
+    } else {
+        "image/jpeg"
+    };
+    Some(format!(
+        "data:{mime};base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(out)
+    ))
+}
+
 /// Checks the picture of a sign-up form before the account is made: `Ok(None)` without one.
 pub fn prepare(text: Option<&str>) -> ApiResult<Option<(Vec<u8>, &'static str)>> {
     let Some(t) = text.map(str::trim).filter(|t| !t.is_empty()) else {

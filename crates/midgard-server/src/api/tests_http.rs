@@ -5879,6 +5879,17 @@ async fn mock_idp() -> (String, Arc<std::sync::Mutex<MockIdp>>) {
             }),
         )
         .route(
+            // Discord's picture server (the CP builds the URL from the user's `avatar` hash).
+            "/avatars/{id}/{file}",
+            get(|| async {
+                let mut png = Vec::new();
+                image::RgbImage::from_pixel(8, 8, image::Rgb([200, 40, 40]))
+                    .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+                    .unwrap();
+                ([(header::CONTENT_TYPE, "image/png")], png)
+            }),
+        )
+        .route(
             "/api/users/@me/guilds/{g}/member",
             get({
                 let s = s.clone();
@@ -6171,8 +6182,9 @@ async fn sign_in_with_providers() {
         file("g", "g00gle"),
         file("a.p8", TEST_APPLE_KEY),
     );
+    let data = dir.path().join("data").display().to_string();
     let extra = format!(
-        "[oauth.discord]\nclient_id = \"d1\"\nclient_secret_file = \"{discord}\"\nguild_id = \"77\"\nendpoint_base = \"{base}\"\n\
+        "data_dir = \"{data}\"\n[oauth.discord]\nclient_id = \"d1\"\nclient_secret_file = \"{discord}\"\nguild_id = \"77\"\nendpoint_base = \"{base}\"\n\
          [oauth.google]\nclient_id = \"g1\"\nclient_secret_file = \"{google}\"\nendpoint_base = \"{base}\"\n\
          [oauth.apple]\nclient_id = \"com.cp.web\"\nteam_id = \"T1\"\nkey_id = \"K1\"\nprivate_key_file = \"{apple}\"\nendpoint_base = \"{base}\"\n\
          [oauth.steam]\nendpoint_base = \"{base}\"\n"
@@ -6190,7 +6202,7 @@ async fn sign_in_with_providers() {
     // Discord: a member with a confirmed address signs up (no password) and signs in again later.
     set(&|m| {
         m.member = true;
-        m.discord_user = json!({ "id": "111", "username": "dina", "global_name": "Dina", "email": "dina@cp.test", "verified": true });
+        m.discord_user = json!({ "id": "111", "username": "dina", "global_name": "Dina", "email": "dina@cp.test", "verified": true, "avatar": "a1b2c3" });
     });
     let mut dina = Browser::new();
     // First time: the master account's user name and password are asked for, then she is in.
@@ -6198,6 +6210,24 @@ async fn sign_in_with_providers() {
         dina.sign_in(&env, &idp, "discord", "login").await,
         "/oauth/complete?provider=discord"
     );
+    // The sign-up page offers her Discord picture, processed like an upload.
+    let pending_cookie = dina
+        .cookies
+        .iter()
+        .map(|(k, v)| format!("{k}={v}"))
+        .collect::<Vec<_>>()
+        .join("; ");
+    let (s, _, _, pending) = raw_json(
+        &env,
+        Method::GET,
+        "/api/v1/auth/oauth/pending",
+        &pending_cookie,
+        "",
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{pending}");
+    let picture = pending["picture"].as_str().unwrap().to_owned();
+    assert!(picture.starts_with("data:image/jpeg;base64,"), "{picture}");
     let (s, b, _) = dina
         .complete(
             &env,
@@ -6215,11 +6245,17 @@ async fn sign_in_with_providers() {
     let (s, b, cookies) = dina
         .complete(
             &env,
-            json!({ "username": "Dina_cp", "password": "dina-password-1" }),
+            json!({ "username": "Dina_cp", "password": "dina-password-1", "avatar": picture }),
         )
         .await;
     assert_eq!(s, StatusCode::OK, "{b}");
     assert_eq!(b["account"]["username"], "Dina_cp");
+    assert!(
+        b["account"]["avatar_url"]
+            .as_str()
+            .is_some_and(|u| u.starts_with("/media/avatar/")),
+        "{b}"
+    );
     for c in cookies {
         if let Some((k, v)) = c.split_once('=') {
             if v.is_empty() {

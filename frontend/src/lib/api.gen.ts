@@ -4600,6 +4600,11 @@ export interface components {
              *     sign-up asks for an address and mails a link.
              */
             email?: string | null;
+            /**
+             * @description The provider's profile picture as a `data:` URL, ready to be sent back as `avatar`; missing if it has none (or
+             *     it could not be fetched).
+             */
+            picture?: string | null;
             provider: string;
             /** @description Suggested user name from the provider's name (letters, digits and `_`, at least 4); may be missing. */
             suggested_username?: string | null;

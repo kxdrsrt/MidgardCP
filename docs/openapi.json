@@ -17252,6 +17252,13 @@
             ],
             "description": "The provider's confirmed address: the sign-up asks for none and needs no mail. Missing (Steam, unconfirmed): the\nsign-up asks for an address and mails a link."
           },
+          "picture": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The provider's profile picture as a `data:` URL, ready to be sent back as `avatar`; missing if it has none (or\nit could not be fetched)."
+          },
           "provider": {
             "type": "string"
           },

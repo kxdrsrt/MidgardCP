@@ -88,6 +88,9 @@ pub struct Pending {
     /// The provider's own address as it was given (kept on the identity).
     #[serde(default)]
     pub provider_email: Option<String>,
+    /// The provider's profile picture (URL), offered as the account's picture on the sign-up page.
+    #[serde(default)]
+    pub picture: Option<String>,
     pub exp: u64,
 }
 
@@ -99,6 +102,8 @@ struct Identity {
     email: Option<String>,
     email_verified: bool,
     name: Option<String>,
+    /// Profile picture URL, if the provider has one.
+    picture: Option<String>,
 }
 
 pub fn now() -> u64 {
@@ -568,6 +573,7 @@ async fn finish(
                 name: id.name.clone(),
                 email,
                 provider_email: id.email.clone(),
+                picture: id.picture.clone(),
                 exp: now() + PENDING_SECS,
             };
             let value = seal(st, PENDING_LABEL, &pending);
@@ -765,13 +771,24 @@ async fn discord(
     }
     Ok(Identity {
         provider: "discord",
-        subject,
         email: user["email"].as_str().map(str::to_owned),
         email_verified: truthy(&user["verified"]),
         name: user["global_name"]
             .as_str()
             .or(user["username"].as_str())
             .map(str::to_owned),
+        // A stand-in (`endpoint_base`) serves the pictures too.
+        picture: user["avatar"]
+            .as_str()
+            .filter(|h| !h.is_empty() && h.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'))
+            .map(|h| {
+                let cdn = c
+                    .endpoint_base
+                    .as_deref()
+                    .unwrap_or("https://cdn.discordapp.com");
+                format!("{cdn}/avatars/{subject}/{h}.png?size=256")
+            }),
+        subject,
     })
 }
 
@@ -813,6 +830,7 @@ async fn google(
         email: claims["email"].as_str().map(str::to_owned),
         email_verified: truthy(&claims["email_verified"]),
         name: claims["name"].as_str().map(str::to_owned),
+        picture: claims["picture"].as_str().map(str::to_owned),
     })
 }
 
@@ -888,6 +906,7 @@ async fn apple(
         email: claims["email"].as_str().map(str::to_owned),
         email_verified: truthy(&claims["email_verified"]),
         name,
+        picture: None,
     })
 }
 
@@ -941,7 +960,7 @@ async fn steam(
     if !answer.lines().any(|l| l.trim() == "is_valid:true") {
         return Err("oauth_invalid");
     }
-    let mut name = None;
+    let (mut name, mut picture) = (None, None);
     if let Some(key) = c.api_key_env.as_deref().and_then(|v| std::env::var(v).ok()) {
         let api = c
             .endpoint_base
@@ -957,9 +976,9 @@ async fn steam(
             .await
             && let Ok(v) = res.json::<Value>().await
         {
-            name = v["response"]["players"][0]["personaname"]
-                .as_str()
-                .map(str::to_owned);
+            let player = &v["response"]["players"][0];
+            name = player["personaname"].as_str().map(str::to_owned);
+            picture = player["avatarfull"].as_str().map(str::to_owned);
         }
     }
     Ok(Identity {
@@ -968,5 +987,6 @@ async fn steam(
         email: None,
         email_verified: false,
         name,
+        picture,
     })
 }
