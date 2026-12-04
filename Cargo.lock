@@ -1782,7 +1782,7 @@ name = "midgard-core"
 version = "0.1.0"
 dependencies = [
  "argon2",
- "base64 0.22.1",
+ "base64 0.23.1",
  "chacha20poly1305",
  "figment",
  "hkdf",
@@ -1832,7 +1832,7 @@ dependencies = [
  "anyhow",
  "axum",
  "axum-extra",
- "base64 0.22.1",
+ "base64 0.23.1",
  "blake2 0.10.6",
  "clap",
  "flate2",
@@ -1883,7 +1883,7 @@ dependencies = [
 name = "midgard-store"
 version = "0.1.0"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "blake2 0.10.6",
  "midgard-core",
  "rand 0.9.5",
