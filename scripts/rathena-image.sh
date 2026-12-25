@@ -3,7 +3,7 @@
 # tagged with the commit, and prints the tag. Binaries lying in a checkout are not used: they may be older than the
 # source (it happened). Usage: scripts/rathena-image.sh [rathena-dir] [packetver]
 set -euo pipefail
-SRC=$(cd "${1:-$(dirname "$0")/../../xAthena-HR}" && pwd)
+SRC=$(cd "${1:-$(dirname "$0")/../../ro-xAthena-HR}" && pwd)
 PACKETVER=${2:-20180620}
 REV=$(git -C "$SRC" rev-parse --short HEAD)
 NAME=$(basename "$SRC" | tr '[:upper:]' '[:lower:]')

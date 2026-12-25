@@ -23,10 +23,10 @@ services:
       MARIADB_ROOT_PASSWORD: root-dev
     ports: ["127.0.0.1:53306:3306"]
     volumes:
-      - ${RATHENA_HR:-../../xAthena-HR}/sql-files:/rathena/hr:ro
-      - ${RATHENA_MLR:-../../xAthena-M-LR}/sql-files:/rathena/mlr:ro
+      - ${RATHENA_HR:-../../ro-xAthena-HR}/sql-files:/rathena/hr:ro
+      - ${RATHENA_MLR:-../../ro-xAthena-M-LR}/sql-files:/rathena/mlr:ro
       - ../companion/sql:/companion:ro
-      - ${ODINGUARD:-../../OdinGuard}/server/sql:/odinguard:ro
+      - ${ODINGUARD:-../../ro-OdinGuard}/server/sql:/odinguard:ro
       - ./dev/mariadb-init.sh:/docker-entrypoint-initdb.d/10-rathena.sh:ro
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]

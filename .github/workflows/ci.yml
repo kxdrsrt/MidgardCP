@@ -95,7 +95,7 @@ jobs:
           MIDGARD_TEST_MARIADB: mysql://midgard_ro:ro-dev@127.0.0.1:53306
           MIDGARD_TEST_MARIADB_RW: mysql://midgard_rw:rw-dev@127.0.0.1:53306
           MIDGARD_TEST_MARIADB_ROOT: mysql://root:root-dev@127.0.0.1:53306
-          RATHENA_DIR: ${{ github.workspace }}/../xAthena-HR
+          RATHENA_DIR: ${{ github.workspace }}/../ro-xAthena-HR
 
   e2e:
     needs: frontend

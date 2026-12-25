@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # CI: public rAthena (RATHENA_REF) and OdinGuard (ODINGUARD_REF) next to this repository, where the dev setup expects
-# the game trees: ../xAthena-HR and ../xAthena-M-LR (both rAthena here), ../OdinGuard. Developers have the real trees
+# the game trees: ../ro-xAthena-HR and ../ro-xAthena-M-LR (both rAthena here), ../ro-OdinGuard. Developers have the real trees
 # there and do not need this. Fetches by commit, so the pinned state is exactly what is tested.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -16,7 +16,7 @@ fetch() { # url ref dir
 }
 
 fetch https://github.com/rathena/rathena.git "${RATHENA_REF:?}" "$PARENT/rathena"
-fetch https://github.com/kxdrsrt/OdinGuard.git "${ODINGUARD_REF:?}" "$PARENT/OdinGuard"
-for tree in xAthena-HR xAthena-M-LR; do
+fetch https://github.com/kxdrsrt/OdinGuard.git "${ODINGUARD_REF:?}" "$PARENT/ro-OdinGuard"
+for tree in ro-xAthena-HR ro-xAthena-M-LR; do
   [ -e "$PARENT/$tree" ] || ln -s "$PARENT/rathena" "$PARENT/$tree"
 done

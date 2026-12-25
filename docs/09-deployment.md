@@ -170,8 +170,8 @@ die Notizen kommen aus dem Abschnitt `## [1.2.3]` in `CHANGELOG.md` (fehlt er, s
 `docker/docker-compose.dev.yml`) und der E2E-Test (`scripts/e2e.sh`: Browser bis zum Login am echten rAthena-
 Login-Server). Die Spielbäume kommen aus öffentlichen Quellen: `rathena/rathena` und `kxdrsrt/OdinGuard`, beide per
 Commit gepinnt (`RATHENA_REF`, `ODINGUARD_REF`) und von `scripts/ci-game-trees.sh` dorthin gelegt, wo die Dev-Umgebung
-sie erwartet (`../xAthena-HR`, `../xAthena-M-LR` – nur die Standardnamen der Dev-Umgebung für zwei rAthena-Bäume,
-lokal per `RATHENA_HR`/`RATHENA_MLR`/`RATHENA_DIR` änderbar –, `../OdinGuard`). Actions sind per Commit-SHA gepinnt; Dependabot
+sie erwartet (`../ro-xAthena-HR`, `../ro-xAthena-M-LR` – nur die Standardnamen der Dev-Umgebung für zwei rAthena-Bäume,
+lokal per `RATHENA_HR`/`RATHENA_MLR`/`RATHENA_DIR` änderbar –, `../ro-OdinGuard`). Actions sind per Commit-SHA gepinnt; Dependabot
 hält sie, Cargo und npm wöchentlich aktuell. Lokal geprüft: `actionlint` (mit shellcheck) ohne Befund, die komplette
 Testsuite grün gegen upstream-rAthena in einem eigenen Compose-Projekt, upstream-rAthena baut als Login-Server-Image.
 

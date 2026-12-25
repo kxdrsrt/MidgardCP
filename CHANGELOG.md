@@ -46,6 +46,10 @@ changes; they are always listed under **Breaking**.
 
 - Downloads page: when a platform has an installer, it is the one big tile and says that the full or the small client is chosen at the first start; offline packages and the like are a slim "Alternative" row below it instead of a second tile.
 
+### Changed
+
+- Dev environment: the default folders of the game trees next to this repository are now `../ro-xAthena-HR`, `../ro-xAthena-M-LR` and `../ro-OdinGuard` (were `../xAthena-HR`, `../xAthena-M-LR`, `../OdinGuard`) in `docker/docker-compose.dev.yml`, `config/midgard.dev.toml` and the scripts. Rename your folders or set `RATHENA_HR`, `RATHENA_MLR`, `RATHENA_DIR` and `ODINGUARD`.
+
 ### Breaking
 
 - The sign-in `handle` for other sites (`/sso/userinfo`, `/sso/profile/{who}`, `/sso/avatar/{who}`) is now `bro-` plus the last 12 hex digits of the account id (the random part of the UUIDv7) instead of the first 12 (the creation time in milliseconds, guessable and shared by accounts made in the same millisecond). A site that stored the old handle as the person's id must rewrite it (the forum's `login_providers.identifier` and `users.username`).

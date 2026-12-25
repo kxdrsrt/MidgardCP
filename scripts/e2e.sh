@@ -3,13 +3,13 @@
 # login server must accept that account.
 #
 # Needs Docker, cargo and pnpm (with `pnpm exec playwright install chromium` once). The login server is built from
-# the committed state of RATHENA_DIR (default ../xAthena-HR) by scripts/rathena-image.sh – never from binaries lying
+# the committed state of RATHENA_DIR (default ../ro-xAthena-HR) by scripts/rathena-image.sh – never from binaries lying
 # in the checkout, which can be older than the source. The CP uses a fresh database `midgard_e2e`; game accounts go
 # to the dev database `ragnarok_hr` with a unique name per run.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-RATHENA_DIR=${RATHENA_DIR:-$ROOT/../xAthena-HR}
+RATHENA_DIR=${RATHENA_DIR:-$ROOT/../ro-xAthena-HR}
 PORT=${E2E_PORT:-18080}
 LOGIN_PORT=${E2E_LOGIN_PORT:-56900}
 COMPOSE=(docker compose -f "$ROOT/docker/docker-compose.dev.yml")

@@ -3,7 +3,7 @@
 # the script parser reports an error in them, and measures the courier's claim (scripts/npc-tests). Usage: scripts/check-companion-npc.sh [rathena-dir]
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-IMAGE=$("$ROOT/scripts/rathena-image.sh" "${1:-$ROOT/../xAthena-HR}")
+IMAGE=$("$ROOT/scripts/rathena-image.sh" "${1:-$ROOT/../ro-xAthena-HR}")
 docker compose -f "$ROOT/docker/docker-compose.dev.yml" up -d --wait mariadb >/dev/null
 W=$(mktemp -d)
 trap 'rm -rf "$W"' EXIT

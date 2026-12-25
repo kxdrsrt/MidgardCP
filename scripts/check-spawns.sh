@@ -8,7 +8,7 @@
 # Usage: scripts/check-spawns.sh [rathena-dir]   (KEEP=dir keeps the files)
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-SRC=$(cd "${1:-$ROOT/../xAthena-HR}" && pwd)
+SRC=$(cd "${1:-$ROOT/../ro-xAthena-HR}" && pwd)
 IMAGE=$("$ROOT/scripts/rathena-image.sh" "$SRC")
 docker compose -f "$ROOT/docker/docker-compose.dev.yml" up -d --wait mariadb >/dev/null
 W=${KEEP:-$(mktemp -d)}

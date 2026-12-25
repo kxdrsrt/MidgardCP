@@ -38,7 +38,7 @@ gezählt und im CLI/auf der Staff-Seite gemeldet (von Hand geprüft mit `rgrf cr
 
 ## 2. OdinGuard (Anti-Cheat)
 
-**Stand (gelesen, `~/Dev/OdinGuard`, Commit `c7f9e22`):** Login- und Map-Server legen beim Start an
+**Stand (gelesen, `~/Dev/ro-OdinGuard`, Commit `c7f9e22`):** Login- und Map-Server legen beim Start an
 (`server/src/common/odinguard.cpp`, `og_sql_ddl`):
 - `og_client (unique_id, account_id, first_seen, last_seen, last_ip, build, exe_code)` – Maschinen je Konto
 - `og_component (unique_id, name, hash)` – Hardware-Hashes (Fuzzy-Matching k von n)
@@ -89,7 +89,7 @@ Endpunkte in `api/odinguard.rs`. Ob ein Realm OdinGuard hat, entscheidet die Tab
 
 ## 3. OpenThorPatcher (Launcher)
 
-**Stand (gelesen, `~/Dev/OpenThor-Patcher`, Commit `fc5d263` + lokale Änderungen):** Der Patcher lädt eine
+**Stand (gelesen, `~/Dev/ro-OpenThor-Patcher`, Commit `fc5d263` + lokale Änderungen):** Der Patcher lädt eine
 **Ed25519-signierte** `patchlist.json` (Schema 1) mit `notice`, `news_url`, `news[{date,title,body}]`,
 `changelog[{date,version,title,items}]`, `servers[{name,host,port}]` (TCP-Check alle 30 s), `website`, `links`.
 `news_url` (https) öffnet eine Webseite **im** Patcher (eigener Tab).

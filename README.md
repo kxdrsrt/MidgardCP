@@ -139,7 +139,7 @@ The detailed documentation is in German; the code, comments and this README are 
 ## Development (macOS/Linux)
 
 Needs Rust (stable, see `rust-toolchain.toml`), Node 24 with pnpm, Docker, and an rAthena checkout. The dev
-environment expects two rAthena trees next to this repository (`../xAthena-HR`, `../xAthena-M-LR`). Point
+environment expects two rAthena trees next to this repository (`../ro-xAthena-HR`, `../ro-xAthena-M-LR`). Point
 `RATHENA_HR`, `RATHENA_MLR` and `RATHENA_DIR` at your own checkouts, or create these folders; CI uses upstream
 `rathena/rathena` (`scripts/ci-game-trees.sh`).
 
