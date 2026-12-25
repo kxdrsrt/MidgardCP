@@ -17,7 +17,7 @@ totp-rs = { version = "6", features = ["otpauth"] }
 chacha20poly1305 = "0.11"
 hkdf = "0.13"
 sha2 = "0.11"
-base64 = "0.22"
+base64 = "0.23"
 rand = "0.9"
 
 [lints]
