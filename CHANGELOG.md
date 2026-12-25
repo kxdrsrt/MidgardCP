@@ -8,6 +8,7 @@ changes; they are always listed under **Breaking**.
 
 ### Added
 
+- `[public] umami_script` and `umami_website_id` (default off): visitor statistics with a self-hosted Umami. Only a script path of this site, so the content security policy stays as it is; query and fragment (sign-in and payment tokens) are never counted, Do Not Track is respected
 - Sign-up through a provider offers the provider's profile picture (Discord avatar, Google `picture`, Steam `avatarfull` when a Steam API key is set): `GET /auth/oauth/pending` returns it as `picture` (a `data:` URL, fetched and processed by the server like an upload); the form shows it pre-filled, it can be changed or removed. The page also tells people with an account to sign in and link the provider under Security instead of making a second account.
 - `[oauth] link_verified_email` (default off): a provider sign-in whose address the provider confirmed signs in to the web account with the same confirmed address and links the identity to it, instead of asking to sign in there first (`account_exists`). Not for an account with an unconfirmed address, a locked one, or one that has an identity of that provider already; 2FA still applies.
 - Passwords may be short: the master account needs 4 characters (was 10), a game account password 4–23 printable ASCII characters (was 6–23). No composition rules. The login server checks its own minimum (`password_min_length`) only for accounts made in the game, not for those the control panel makes.

@@ -63,6 +63,8 @@ struct Head {
     theme_version: String,
     /// The `/api/v1/site` answer, so the first paint already has the server's name, links and features.
     site_json: Option<String>,
+    /// Umami script path, website id and this site's address (`[public] umami_*`).
+    umami: Option<(String, String, String)>,
 }
 
 async fn head_meta(st: &crate::app::AppState, path: &str) -> Head {
@@ -132,6 +134,14 @@ async fn head_meta(st: &crate::app::AppState, path: &str) -> Head {
             .await
             .ok()
             .and_then(|j| serde_json::to_string(&j.0).ok()),
+        umami: st
+            .api
+            .config
+            .public
+            .umami_script
+            .clone()
+            .zip(st.api.config.public.umami_website_id.clone())
+            .map(|(script, id)| (script, id, base.to_string())),
     }
 }
 
@@ -170,6 +180,16 @@ fn with_head(html: &str, h: &Head) -> String {
         tags.push_str(&format!(
             "\n    <script id=\"site-data\" type=\"application/json\">{}</script>",
             json.replace('<', "\\u003c")
+        ));
+    }
+    if let Some((script, id, base)) = &h.umami {
+        // Query and fragment stay out: they can carry sign-in and payment tokens.
+        tags.push_str(&format!(
+            "\n    <script defer src=\"{}\" data-website-id=\"{}\" data-host-url=\"{}\" data-exclude-search=\"true\" \
+             data-exclude-hash=\"true\" data-do-not-track=\"true\"></script>",
+            esc(script),
+            esc(id),
+            esc(base)
         ));
     }
     html.replacen("<title>MidgardCP</title>", &tags, 1)
@@ -347,6 +367,7 @@ mod tests {
             image: Some("https://cp.test/media/site/og.jpg".into()),
             theme_version: "abc123".into(),
             site_json: None,
+            umami: None,
         };
         let out = with_head(
             "<head><title>MidgardCP</title><link rel=\"stylesheet\" href=\"/theme.css\" /></head>",
@@ -358,6 +379,28 @@ mod tests {
         assert!(out.contains(r#"content="One &lt;web&gt; account""#));
         assert!(out.contains("summary_large_image"));
         assert!(!out.contains("<title>MidgardCP"));
+        assert!(!out.contains("data-website-id"));
+        let counted = with_head(
+            "<title>MidgardCP</title>",
+            &Head {
+                umami: Some((
+                    "/_u/script.js".into(),
+                    "id\"1".into(),
+                    "https://cp.test".into(),
+                )),
+                image: None,
+                site_name: String::new(),
+                title: String::new(),
+                description: String::new(),
+                url: String::new(),
+                theme_version: String::new(),
+                site_json: None,
+            },
+        );
+        assert!(counted.contains(
+            r#"src="/_u/script.js" data-website-id="id&quot;1" data-host-url="https://cp.test""#
+        ));
+        assert!(counted.contains(r#"data-exclude-search="true" data-exclude-hash="true""#));
         let none = with_head("<title>MidgardCP</title>", &Head { image: None, ..h });
         assert!(none.contains(r#"content="summary""#));
         assert!(!none.contains("og:image"));

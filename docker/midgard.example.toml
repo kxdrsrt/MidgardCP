@@ -131,6 +131,9 @@ status = { login = "203.0.113.5:6900", char = "203.0.113.5:6121", map = "203.0.1
 #                                             # (CORS); empty = every site. Example: ["https://example.org"]
 # database = true                     # item and monster pages
 # market = true                       # search in open vending shops and buying stores
+# umami_script = "/_u/script.js"      # visitor statistics with a self-hosted Umami (off by default): script path on this
+# umami_website_id = "…"              # site, routed to Umami by the reverse proxy, and the website id. Umami needs
+#                                     # TRACKER_SCRIPT_NAME=_u/script.js and COLLECT_API_ENDPOINT=/_u/api/send
 
 # Client pictures and item texts straight from a client folder on the server (otherwise: upload a ZIP on the staff
 # page "Client assets"). Mount it read-only (docker-compose.yml) and name the itemInfo files, the one that wins first.

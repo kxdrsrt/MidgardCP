@@ -602,6 +602,21 @@ pub struct PublicConfig {
     /// Search over the open vending shops and buying stores.
     #[serde(default = "default_true")]
     pub market: bool,
+    /// Visitor statistics with a self-hosted Umami: path of its script on this site (`/_u/script.js`, routed to Umami
+    /// by the reverse proxy). Only a path of this site, the policy allows no scripts from elsewhere.
+    #[serde(default)]
+    pub umami_script: Option<String>,
+    /// The website id from Umami; both settings are needed, otherwise the pages carry no counter.
+    #[serde(default)]
+    pub umami_website_id: Option<String>,
+}
+
+/// A script path of this site: one leading slash and nothing that could leave the attribute or the origin.
+pub fn own_script_path_ok(p: &str) -> bool {
+    p.starts_with('/')
+        && !p.starts_with("//")
+        && p.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'/' | b'.' | b'_' | b'-'))
 }
 
 /// `https://host[:port]` or `http://…` in lower case, nothing after the authority.
@@ -653,6 +668,8 @@ impl Default for PublicConfig {
             embed_origins: Vec::new(),
             database: true,
             market: true,
+            umami_script: None,
+            umami_website_id: None,
         }
     }
 }
@@ -1325,6 +1342,16 @@ impl Config {
                 "server.preview_image_url must be an absolute http(s) URL".into(),
             ));
         }
+        if self
+            .public
+            .umami_script
+            .as_deref()
+            .is_some_and(|p| !own_script_path_ok(p))
+        {
+            return Err(ConfigError::Invalid(
+                "public.umami_script must be a path of this site, e.g. /_u/script.js".into(),
+            ));
+        }
         self.mail.brand.check().map_err(ConfigError::Invalid)?;
         if let Some(s3) = self.asset_bucket() {
             s3.check()
@@ -1725,6 +1752,21 @@ mod tests {
                 .database
                 .migrate_on_start
         );
+    }
+
+    #[test]
+    fn umami_script_is_a_path_of_this_site() {
+        assert!(own_script_path_ok("/_u/script.js"));
+        for bad in [
+            "//evil.test/a.js",
+            "https://evil.test/a.js",
+            "a.js",
+            "/a.js\"",
+            "/a b.js",
+            "",
+        ] {
+            assert!(!own_script_path_ok(bad), "{bad}");
+        }
     }
 
     #[test]
