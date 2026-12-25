@@ -33,7 +33,7 @@ clap = { version = "4", features = ["derive", "env"] }
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-webpki", "postgres", "mysql", "migrate", "macros", "uuid", "time", "json"] }
 uuid = { version = "1", features = ["v4", "v7", "serde"] }
 rand = "0.9"
-blake2 = "0.10"
+blake2 = "0.11"
 md-5 = "0.10"
 subtle = "2"
 hex = "0.4"
