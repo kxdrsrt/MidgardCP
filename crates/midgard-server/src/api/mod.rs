@@ -298,6 +298,9 @@ pub struct ApiShared {
 impl ApiShared {
     pub fn new(config: Config, key: SecretKey, mailer: Mailer, realms: &[RealmPools]) -> Self {
         // HTTPS clients (reqwest) use the same crypto as sqlx and lettre (ring); an error means one is set already.
+        // rustls 0.23.48 and later deprecate the ring provider because it has no post-quantum key exchange. ring stays
+        // on purpose: sqlx, lettre and the passkey code (webauthn.rs) use it too.
+        #[allow(deprecated)]
         let _ = rustls::crypto::ring::default_provider().install_default();
         let trusted = config
             .security
