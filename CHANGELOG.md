@@ -68,6 +68,10 @@ changes; they are always listed under **Breaking**.
 - The game accounts page says what to do when no game account was made at confirmation (the name was taken meanwhile).
 - docs/09: a paragraph was torn into the middle of another one.
 
+### Security
+
+- Dependencies: `serde_json` 1.0.157 (RUSTSEC-2026-0649, -0650, -0659) and `lettre` 0.11.26 (RUSTSEC-2026-0665 to -0669).
+
 ## [0.1.0] - 2026-11-28
 
 First public release.
